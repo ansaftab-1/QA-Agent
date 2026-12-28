@@ -14,11 +14,18 @@ export const CaptureConfigSchema = z.strictObject({
   description: z.string().optional(),
 })
 
+export const StepDependencyRefSchema = z.union([
+  z.string().min(1),
+  z.number().int().nonnegative(),
+])
+
 export const TestStepSchema = z.union([
   z.string(),
   z.strictObject({
+    id: z.string().min(1).optional(),
     step: z.string(),
     timeout: OptionalDuration,
+    dependsOn: z.array(StepDependencyRefSchema).optional(),
     capture: CaptureConfigSchema.optional(),
   }),
 ])

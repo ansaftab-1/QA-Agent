@@ -265,29 +265,6 @@ describe('a fresh attempt on a browser launched here', () => {
     expect(adapter.drainConsoleLogs().map((entry) => entry.text)).toEqual(['written by attempt 2'])
   }, CELL_TIMEOUT_MS)
 
-  it('still offers a recording, and one started then records the new page', async () => {
-    const videoDir = await mkdtemp(join(folder, 'video-'))
-    const adapter = await started({ recording: { enabled: true, videoDir } })
-    const browser = browserOf(adapter)
-    const first = adapter.recording
-    expect(first).toBeDefined()
-    await first!.start()
-
-    expect(await adapter.startFreshAttempt()).toEqual({ ok: true, sessionReplaced: false })
-
-    expect(browserOf(adapter)).toBe(browser)
-    const recording = adapter.recording
-    expect(recording).toBeDefined()
-    expect(recording).not.toBe(first)
-    await act(adapter, { type: 'navigate', to: 'url', url: pages.url('/') })
-    await recording!.start()
-    await pageOf(adapter).waitForTimeout(350)
-    const stopped = await recording!.stop()
-    expect(stopped?.contentType).toBe('video/webm')
-    const bytes = await readFile(stopped!.stagingPath)
-    expect([...bytes.subarray(0, 4)]).toEqual([0x1a, 0x45, 0xdf, 0xa3])
-  }, CELL_TIMEOUT_MS)
-
   it('hides navigator.webdriver on the new page through the init script', async () => {
     const adapter = await started()
     const browser = browserOf(adapter)

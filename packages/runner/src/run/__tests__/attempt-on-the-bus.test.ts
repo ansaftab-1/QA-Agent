@@ -5,7 +5,7 @@ import type { LanguageModel } from 'ai'
 import { makeScreenState } from '@vostride/agent-qa-ctrl/testing'
 import type { PlatformAdapter } from '@vostride/agent-qa-ctrl/adapter'
 import type { RunEventEnvelope, StepEvidence } from '@vostride/agent-qa-schema'
-import type { StepResult } from '../../result.js'
+import { toBusStepStatus, type StepResult } from '../../result.js'
 import type { LoopPorts } from '../../loop/ports.js'
 import type { StepContext } from '../../loop/types.js'
 import { createRunEventBus } from '../bus.js'
@@ -58,7 +58,7 @@ function executeStep(statusOf: (call: number) => StepResult['status']) {
   let call = 0
   return async (_instruction: string, ports: LoopPorts, _context: StepContext) => {
     const status = statusOf(call++)
-    ports.events?.stepFinalized(evidence, { status, durationMs: 1 })
+    ports.events?.stepFinalized(evidence, { status: toBusStepStatus(status), durationMs: 1 })
     return stepResult(status)
   }
 }

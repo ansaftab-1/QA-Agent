@@ -272,8 +272,6 @@ describe('runMemberTest — keeps every earlier attempt', () => {
     const result = await runMemberTest(member(), baseConfig({
       retries: 2,
       executeStep: rec.fn,
-      // The adapter has no recording capability, so each attempt settles its own absent entry.
-      video: 'always',
       endAttempt: async (_attempt, attemptResult) => { ends.push(attemptResult) },
     }))
 
@@ -286,7 +284,6 @@ describe('runMemberTest — keeps every earlier attempt', () => {
       expect(earlier.result?.failureSummary).toBe(ends[n].failureSummary)
       expect(earlier.result?.failureSummary).toContain(`boom ${n}`)
       expect(earlier.result?.duration).toBe(ends[n].duration)
-      expect(earlier.result?.recording).toEqual({ state: 'absent', reason: 'unsupported' })
       expect(earlier.result).not.toHaveProperty('earlierAttempts')
     }
     expect(result.status).toBe('passed')
@@ -397,16 +394,14 @@ describe('runMemberTest — the retry event and the attempt it ends', () => {
       retries: 2,
       sink,
       executeStep: rec.fn,
-      // The adapter has no recording capability, so each attempt settles its own absent entry.
-      video: 'always',
       endAttempt: async (_attempt, attemptResult) => { ends.push(attemptResult) },
     }))
 
     expect(result.status).toBe('passed')
     expect(retries.map(r => r.attempt)).toEqual([1, 2])
     expect(retries.map(r => r.previous)).toEqual([
-      { outcome: 'failed', durationMs: ends[0].duration, recording: { state: 'absent', reason: 'unsupported' } },
-      { outcome: 'failed', durationMs: ends[1].duration, recording: { state: 'absent', reason: 'unsupported' } },
+      { outcome: 'failed', durationMs: ends[0].duration },
+      { outcome: 'failed', durationMs: ends[1].duration },
     ])
   })
 
@@ -431,7 +426,6 @@ describe('runMemberTest — the retry event and the attempt it ends', () => {
     expect(retries[0].previous).toEqual({
       outcome: 'failed',
       durationMs: 0,
-      recording: { state: 'absent', reason: 'not-captured' },
       infrastructure,
     })
   })
@@ -551,7 +545,6 @@ describe('runMemberTest — attempt begin and end', () => {
       previous: {
         outcome: 'failed',
         durationMs: 0,
-        recording: { state: 'absent', reason: 'not-captured' },
       },
     }])
   })

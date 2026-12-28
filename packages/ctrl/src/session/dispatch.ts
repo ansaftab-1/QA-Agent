@@ -10,7 +10,6 @@ import type {
   BindingOutcomeMeta,
   BlockedTargetReason,
   OperationEvidence,
-  RecordingAnnotationWitness,
 } from '@vostride/agent-qa-schema'
 
 import { settleOnAbort } from '../abort.js'
@@ -157,12 +156,6 @@ async function send(
           },
         }
       }
-      let finishAnnotation: (() => RecordingAnnotationWitness | undefined) | undefined
-      try {
-        finishAnnotation = adapter.recording?.beginAnnotation?.()
-      } catch {
-        // Optional evidence must not prevent execution.
-      }
       // The adapter's post-action wait ends at the step deadline or abort.
       const deadline = context.deadline
       const executeOptions: ExecuteOptions = {
@@ -182,16 +175,7 @@ async function send(
         return { verdict: { status: 'outcome-unknown', result: { success: false, error }, error } }
       }
       executed = settled.value
-      let recordingAnnotation: RecordingAnnotationWitness | undefined
-      try {
-        recordingAnnotation = finishAnnotation?.()
-      } catch {
-        // Withhold an unproven interval.
-      }
-      result = redactSecretValue(
-        { ...executed, ...(recordingAnnotation ? { recordingAnnotation } : {}) },
-        context.secretRedactor,
-      )
+      result = redactSecretValue(executed, context.secretRedactor)
     }
   } catch (err) {
     // An abort never lands here: a rejection after one is read as outcome-unknown above.

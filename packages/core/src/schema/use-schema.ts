@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { VIDEO_MODES } from '@vostride/agent-qa-schema'
 import {
   BrowserConfigSchema,
   DurationString,
@@ -9,6 +8,7 @@ import {
   NameSlugSchema,
 } from './primitives.js'
 import { AuthStateNameSchema } from '../auth-state/schema.js'
+import { ComprehensiveConfigSchema } from './comprehensive.js'
 
 export const MobileAppStateSchema = z.enum(['preserve', 'reset'])
 
@@ -78,8 +78,7 @@ export const UseSchema = z.strictObject({
     .int({ error: RETRIES_MESSAGE })
     .min(0, { error: RETRIES_MESSAGE })
     .optional(),
-  // Not defaulted, as in `UseOverrideSchema`; the resolver owns the default.
-  video: z.enum(VIDEO_MODES).optional(),
+  comprehensive: ComprehensiveConfigSchema.optional(),
 })
 
 export const UseOverrideSchema = z.strictObject({
@@ -121,7 +120,6 @@ export const UseOverrideSchema = z.strictObject({
     .int({ error: RETRIES_MESSAGE })
     .min(0, { error: RETRIES_MESSAGE })
     .optional(),
-  // Not defaulted: a test or suite that sets none inherits; the resolver owns the default.
-  video: z.enum(VIDEO_MODES).optional(),
+  comprehensive: ComprehensiveConfigSchema.optional(),
   device: z.string().optional(),
 })

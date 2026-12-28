@@ -11,7 +11,7 @@ import {
 import type { EvidenceDocument, ModelUsageObservations, StepEvidence, StepEvidenceEntries } from '@vostride/agent-qa-schema'
 import type { LoopEventEmitPort } from '../loop/ports.js'
 import type { AccessibilityViolation } from '@vostride/agent-qa-ctrl/adapter'
-import type { StepResult } from '../result.js'
+import { toBusStepStatus, type StepResult } from '../result.js'
 import type { MemberRunConfig } from './member-runner.js'
 import { synthesizeStepEvidence } from './handoff-assembly.js'
 import { projectNetworkEvidence } from './network-evidence-policy.js'
@@ -235,7 +235,7 @@ export function createStepReadFinalizer(
     }
     const { status: _status, durationMs: _duration, error: _error, ...extra } = pending?.extra ?? {}
     downstream.stepFinalized(evidence, {
-      ...extra, status: result.status, durationMs: result.duration,
+      ...extra, status: toBusStepStatus(result.status), durationMs: result.duration,
       ...(result.error === undefined ? {} : { error: result.error }), evidence: entries,
       ...(variableSnapshot === undefined ? {} : { variableSnapshot }),
       ...(modelObservations === undefined ? {} : { modelObservations }),

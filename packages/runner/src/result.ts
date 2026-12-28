@@ -1,4 +1,5 @@
 import type {
+  ExecutionLifecycleStatus,
   InfrastructureOutcome,
   MemberTestOutcome,
   RecordingEntry,
@@ -11,8 +12,42 @@ import type {
 } from '@vostride/agent-qa-ctrl'
 import type { Action } from '@vostride/agent-qa-schema'
 
-export type StepStatus = 'passed' | 'failed' | 'healed' | 'skipped' | 'cancelled'
-export type TestStatus = 'passed' | 'failed' | 'skipped' | 'cancelled'
+export type StepStatus =
+  | 'passed'
+  | 'failed'
+  | 'healed'
+  | 'skipped'
+  | 'cancelled'
+  | 'blocked'
+  | 'untested'
+  | 'timeout'
+export type TestStatus =
+  | 'passed'
+  | 'failed'
+  | 'skipped'
+  | 'cancelled'
+  | 'blocked'
+  | 'untested'
+  | 'timeout'
+
+export type BusStepStatus = 'passed' | 'failed' | 'healed' | 'skipped' | 'cancelled'
+
+/** Map extended StepStatus onto the bus event status vocabulary for backward compatibility. */
+export function toBusStepStatus(status: StepStatus): BusStepStatus {
+  switch (status) {
+    case 'passed':
+    case 'failed':
+    case 'healed':
+    case 'skipped':
+    case 'cancelled':
+      return status
+    case 'blocked':
+    case 'timeout':
+      return 'failed'
+    case 'untested':
+      return 'skipped'
+  }
+}
 
 export interface StepAnnotation {
   clickPoint?: { x: number; y: number }
@@ -114,6 +149,8 @@ export interface StepResult {
   networkLogs?: NetworkLogEntry[]
   variableSnapshot?: Record<string, { value: string; source: string }>
   originalStepName?: string
+  lifecycleStatus?: ExecutionLifecycleStatus
+  blockedBy?: readonly string[]
 }
 
 export interface TestResult {
@@ -121,6 +158,7 @@ export interface TestResult {
   name: string
   filePath: string
   status: TestStatus
+  lifecycleStatus?: ExecutionLifecycleStatus
   steps: StepResult[]
   duration: number
   metadata?: Record<string, unknown>

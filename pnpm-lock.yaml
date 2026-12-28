@@ -178,6 +178,12 @@ importers:
       '@sentry/cli':
         specifier: 3.8.2
         version: 3.8.2
+      '@vostride/agent-qa-subscription-auth':
+        specifier: 0.3.15
+        version: 0.3.15
+      agent-qa:
+        specifier: 0.3.15
+        version: 0.3.15(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(yauzl@3.4.0)
       knip:
         specifier: 6.44.1
         version: 6.44.1
@@ -3670,6 +3676,102 @@ packages:
   '@vitest/spy@5.0.5':
     resolution: {integrity: sha512-lwJRExuH417257Q5wv9QYugN9IMJkoxcrKrYxGPQkBzl7wlNpTUxD/5yNX4ESKVUIShKPgkGchYPFMWOOk0wzw==}
 
+  '@vostride/agent-qa-agent-local@0.3.15':
+    resolution: {integrity: sha512-vWSV07+zDmJAyHR597mQ48z0hmVcbNGPRBCBLE+hEmXHOr4ysvb633Pc5s2lJy/PSvJxsXBlINpF8R4lPnv/Lw==}
+    engines: {node: '>=24'}
+
+  '@vostride/agent-qa-agent@0.3.15':
+    resolution: {integrity: sha512-YviLeIBvmmqPvGH3WFOAM3ksHL/GWgkFj0LY8t/xmetHafGFyCvs0s9mlOfp+6iy/rHjz658oFfdouri7huidg==}
+    engines: {node: '>=24'}
+
+  '@vostride/agent-qa-analytics@0.3.15':
+    resolution: {integrity: sha512-YVjDOxOCVYIlJiU9nvmdAlXNGCRhGY7oURgtg8RCAqZBaCTe6Q2DtCTp/fHRaozp3Wmko3Riq+6djb6vHW0tZQ==}
+    engines: {node: '>=24'}
+
+  '@vostride/agent-qa-android@0.3.15':
+    resolution: {integrity: sha512-9B6JP7s4Yr5Iuv31zyvj6azzeD2G1/K2rfZwu3sddShuxive44Ll+6wZnSPSsvn4iG4jho6kaeK+9KB33q6Nkg==}
+    engines: {node: '>=24'}
+
+  '@vostride/agent-qa-appium-runtime@0.3.15':
+    resolution: {integrity: sha512-NTB4kD337BPIj3JznLVvnlbv/I8dM6wQRVwbzTqLZLOml8FUNCOuDh6wQnCfibgsVxcFm9huWbJRgA8U/p0kbw==}
+    engines: {node: '>=24'}
+
+  '@vostride/agent-qa-core@0.3.15':
+    resolution: {integrity: sha512-0LIuTd4Co+GOX+T0QfM1PA4w3WDdHtBftYpUX0b7hx503z9DFlINqh8e32+s3zf6mVVUXSHubFbKZs6uLqjvHA==}
+    engines: {node: '>=24'}
+
+  '@vostride/agent-qa-ctrl@0.3.15':
+    resolution: {integrity: sha512-Ni3JnalLFI/6pDWXhytiDtlKOTOPlvtKlcUpVokbpoPUnPFEDnjxEqe+wC+yNEQN6gpZHEKmIMXpg96Dc2Y5wA==}
+    engines: {node: '>=24'}
+
+  '@vostride/agent-qa-dashboard-ui@0.3.15':
+    resolution: {integrity: sha512-b1mEUve+wSnSTab/Y7YNvDGluyH12JpUygonzlH5CYDLgqGzjA9HpgAw6VULvbDvPI6ihzJGVT+iKB3P5nYChA==}
+    engines: {node: '>=24'}
+
+  '@vostride/agent-qa-dashboard@0.3.15':
+    resolution: {integrity: sha512-aNPEwmztfcWE5eJom6vDoICuJ6QeR2nBmPL7wUA9dKXPLnmj6nx15KSsYUNjvjGQly+A98sQTiBjGvbrb+DYpg==}
+    engines: {node: '>=24'}
+
+  '@vostride/agent-qa-eval-local@0.3.15':
+    resolution: {integrity: sha512-A9QTmplexchYXCoXpg1wflBgB3hcPtXKWyfS4zIlOKxtMZOcvSp9jr0Ph63o1rdGLwZ0LrJ9BQzueZEHpexUfQ==}
+    engines: {node: '>=24'}
+
+  '@vostride/agent-qa-eval@0.3.15':
+    resolution: {integrity: sha512-gHoSzxHkl9fW4l84DYqUyPsHlM+HAhml0nxSIVX9Pn96upyU8s4P+NmiBq73695Jqkp3rV8zd69Me/K56SOAXg==}
+    engines: {node: '>=24'}
+
+  '@vostride/agent-qa-ids@0.3.15':
+    resolution: {integrity: sha512-MpwSLN609uGzASJ1EqMTa+LHmzseoYB87HEwLJnj1zH8VQQ+5XutMcfL0yxHw/fIbiUzQtgjpGy+S+VxE80A8w==}
+    engines: {node: '>=24'}
+
+  '@vostride/agent-qa-ios@0.3.15':
+    resolution: {integrity: sha512-qUWkBpJ/3jlSdOr04EB4hbNBvbUpqDKnNJVl+fGeBCK+iLAIKhpPWQ/iojMQo/0AYe5bung0fgpmfwxklLE7Yg==}
+    engines: {node: '>=24'}
+
+  '@vostride/agent-qa-knowledge-local@0.3.15':
+    resolution: {integrity: sha512-EweuA4QhOY29Qmzg1WWbAo7pjt+TixUfo86q+xD3hUUoC0eMtdKnU5O54lCOjxVy3O+PaCZDsOIXH3heFF7Ymg==}
+    engines: {node: '>=24'}
+
+  '@vostride/agent-qa-mcp@0.3.15':
+    resolution: {integrity: sha512-G11mAZdYK03el3YXTKbAvIMOFMCtAaIHsuZdx8fxBGFOsSgcvFa0FZM7I2wcyLZObUI98zwzN8E88wXc0vwyBA==}
+    engines: {node: '>=24'}
+
+  '@vostride/agent-qa-model@0.3.15':
+    resolution: {integrity: sha512-4Oy40FVxCen6UX8G5ZADxxCNxRHMTdf054tjfM74W8YSQTAC0Ei75JetTdYzkdn5Z8KFQ2YYnZiN6UpXAvTUCg==}
+    engines: {node: '>=24'}
+
+  '@vostride/agent-qa-plugin-kit@0.3.15':
+    resolution: {integrity: sha512-Iv5rKet3R3rHb2iYOM9d00YXCZEZ6iz3u0mvXgJiciXbZL+Y+N+3/ur7QxPptWCVXl/osSO4XxbXm6i04xHvFA==}
+    engines: {node: '>=24'}
+
+  '@vostride/agent-qa-runner-local@0.3.15':
+    resolution: {integrity: sha512-Ui3awFgrkqQppBFa148Ei6Ad4895Sguxh8K7JB6oH1iiAIivwqojsg43G8Nw7nHx0apEhshRhogJDQuIdCfSUg==}
+    engines: {node: '>=24'}
+
+  '@vostride/agent-qa-runner@0.3.15':
+    resolution: {integrity: sha512-JvJnBz6ZORb2G+GE3Y2ImjkCvZeQ3ryfgq43xVTjh4ET4GdmHD5K2haZZOTgE9iVoD5tEmIl7/hfC1A9b7k8DQ==}
+    engines: {node: '>=24'}
+
+  '@vostride/agent-qa-safety-local@0.3.15':
+    resolution: {integrity: sha512-F/b1o+MAyBXCJ9Nc9DzlZlM4/TvKrSzi6ver4EQQheeNwE2/4V9R85Dy6SqvOy8fx9KehCDawxNF5GwVnKZzxg==}
+    engines: {node: '>=24'}
+
+  '@vostride/agent-qa-safety@0.3.15':
+    resolution: {integrity: sha512-ubm2y6kHSyYfnZQF/cJexAUsu8Z3GPtFsgQejiar/gEJeMdbt01jaVu69c1QEnmaedlPcGFysOf+4S11qP+YQA==}
+    engines: {node: '>=24'}
+
+  '@vostride/agent-qa-schema@0.3.15':
+    resolution: {integrity: sha512-0lM3hQtweyuQu59KaZL9kZ8uhYMB+2sjVWSXig41QTA8f3fVs2nQmi1rPnb6dkeyLuxLUxSc8WakkGh5SD+Uvw==}
+    engines: {node: '>=24'}
+
+  '@vostride/agent-qa-subscription-auth@0.3.15':
+    resolution: {integrity: sha512-lJ1XtJWkz2qsg9tRU4e6mYnNhJ9rynXPq0dlGb3Jd0wrhTCOHmjDUB256GTY2k8X6v1j7hdvcDaOSDW4/L5yuw==}
+    engines: {node: '>=24'}
+
+  '@vostride/agent-qa-web@0.3.15':
+    resolution: {integrity: sha512-PgLUz0V+Zrd2+k5OPpmqnGsAH2VwuDaou5bicDlhiuj3giPFio9mQS/+KgmC4BLaUHas4VRC9g76ALshEHGOTQ==}
+    engines: {node: '>=24'}
+
   '@wdio/config@10.1.0':
     resolution: {integrity: sha512-V4G0uIhLTlSJRKLfr0ypu3SJLL90+LCuo9niBgqTmpNpJz4K3nwK2Mz//JuAKmz/OVXPb1HxJlrm2snfSOI2WQ==}
     engines: {node: '>=22.19.0'}
@@ -3796,6 +3898,11 @@ packages:
   agent-base@9.0.0:
     resolution: {integrity: sha512-TQf59BsZnytt8GdJKLPfUZ54g/iaUL2OWDSFCCvMOhsHduDQxO8xC4PNeyIkVcA5KwL2phPSv0douC0fgWzmnA==}
     engines: {node: '>= 20'}
+
+  agent-qa@0.3.15:
+    resolution: {integrity: sha512-5ubEUmBrZylAI1PXhW9l0vMfHLRCdegeVuky2YrWWjkLxYa/Br2aYbovTcfgqI4orIWtT0A3dcfZ/u11nXtf4A==}
+    engines: {node: '>=24'}
+    hasBin: true
 
   ai@7.0.159:
     resolution: {integrity: sha512-4e/BwDoKJlMNYZaqERcTbGte+4TwroN9qKnCprog/XVfD9InzVPlhCviDhN452JIRrRsYg9BT0WsQ2C3Ds2mVQ==}
@@ -4301,6 +4408,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
@@ -6300,6 +6408,23 @@ snapshots:
       - react-native-b4a
       - supports-color
 
+  '@appium/base-driver@11.0.0-beta.7(@appium/logger@3.0.0-beta.2)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)':
+    dependencies:
+      '@appium/support': 8.0.0-beta.7(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      '@appium/types': 2.0.0-beta.6(@appium/logger@3.0.0-beta.2)
+      asyncbox: 6.6.1
+      axios: 1.20.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      lru-cache: 11.5.3
+      path-to-regexp: 8.4.2
+      picomatch: 4.0.7
+    transitivePeerDependencies:
+      - '@appium/logger'
+      - bare-abort-controller
+      - bare-buffer
+      - debug
+      - react-native-b4a
+      - supports-color
+
   '@appium/base-plugin@4.0.0-beta.7(@appium/logger@3.0.0-beta.2)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)':
     dependencies:
       '@appium/base-driver': 11.0.0-beta.7(@appium/logger@3.0.0-beta.2)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
@@ -6313,9 +6438,40 @@ snapshots:
       - react-native-b4a
       - supports-color
 
+  '@appium/base-plugin@4.0.0-beta.7(@appium/logger@3.0.0-beta.2)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)':
+    dependencies:
+      '@appium/base-driver': 11.0.0-beta.7(@appium/logger@3.0.0-beta.2)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      '@appium/support': 8.0.0-beta.7(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      '@appium/types': 2.0.0-beta.6(@appium/logger@3.0.0-beta.2)
+    transitivePeerDependencies:
+      - '@appium/logger'
+      - bare-abort-controller
+      - bare-buffer
+      - debug
+      - react-native-b4a
+      - supports-color
+
   '@appium/docutils@4.0.0-beta.7(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)':
     dependencies:
       '@appium/support': 8.0.0-beta.7(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
+      consola: 3.4.2
+      diff: 9.0.0
+      lilconfig: 3.1.3
+      normalize-package-data: 9.0.0
+      teen_process: 4.2.1
+      yaml: 2.9.1
+      yargs: 18.2.0
+      yargs-parser: 22.0.0
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - debug
+      - react-native-b4a
+      - supports-color
+
+  '@appium/docutils@4.0.0-beta.7(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)':
+    dependencies:
+      '@appium/support': 8.0.0-beta.7(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
       consola: 3.4.2
       diff: 9.0.0
       lilconfig: 3.1.3
@@ -6350,6 +6506,25 @@ snapshots:
       - react-native-b4a
       - supports-color
 
+  '@appium/http-server@1.0.0-beta.7(@appium/logger@3.0.0-beta.2)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)':
+    dependencies:
+      '@appium/base-driver': 11.0.0-beta.7(@appium/logger@3.0.0-beta.2)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      '@appium/support': 8.0.0-beta.7(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      '@appium/types': 2.0.0-beta.6(@appium/logger@3.0.0-beta.2)
+      '@types/express': 5.0.6
+      body-parser: 2.4.0(supports-color@8.1.1)
+      express: 5.3.0(supports-color@8.1.1)
+      method-override: 3.0.0(supports-color@8.1.1)
+      morgan: 1.12.1(supports-color@8.1.1)
+      path-to-regexp: 8.4.2
+    transitivePeerDependencies:
+      - '@appium/logger'
+      - bare-abort-controller
+      - bare-buffer
+      - debug
+      - react-native-b4a
+      - supports-color
+
   '@appium/logger@3.0.0-beta.2':
     dependencies:
       lru-cache: 11.5.3
@@ -6365,6 +6540,30 @@ snapshots:
       archiver: 8.0.0
       asyncbox: 6.6.1
       axios: 1.20.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
+      lockfile: 1.0.4
+      mime-types: 3.0.2
+      plist: 5.1.1
+      pluralize: 8.0.0
+      sanitize-filename: 1.6.5
+      semver: 7.8.5
+      shell-quote: 1.12.0
+      teen_process: 4.2.1
+      which: 7.0.0
+      yauzl: 3.4.0
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - debug
+      - react-native-b4a
+      - supports-color
+
+  '@appium/support@8.0.0-beta.7(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)':
+    dependencies:
+      '@appium/logger': 3.0.0-beta.2
+      '@appium/types': 2.0.0-beta.6(@appium/logger@3.0.0-beta.2)
+      archiver: 8.0.0
+      asyncbox: 6.6.1
+      axios: 1.20.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
       lockfile: 1.0.4
       mime-types: 3.0.2
       plist: 5.1.1
@@ -8219,11 +8418,288 @@ snapshots:
 
   '@vitest/spy@5.0.5': {}
 
+  '@vostride/agent-qa-agent-local@0.3.15(@types/node@24.19.2)':
+    dependencies:
+      '@vostride/agent-qa-agent': 0.3.15
+      '@vostride/agent-qa-ctrl': 0.3.15
+      '@vostride/agent-qa-knowledge-local': 0.3.15(@types/node@24.19.2)
+      '@vostride/agent-qa-model': 0.3.15(zod@4.6.7)
+      '@vostride/agent-qa-runner': 0.3.15
+      '@vostride/agent-qa-runner-local': 0.3.15(@types/node@24.19.2)
+      '@vostride/agent-qa-safety': 0.3.15(zod@4.6.7)
+      '@vostride/agent-qa-safety-local': 0.3.15(zod@4.6.7)
+      '@vostride/agent-qa-schema': 0.3.15
+      '@vostride/agent-qa-web': 0.3.15
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - '@types/node'
+
+  '@vostride/agent-qa-agent@0.3.15':
+    dependencies:
+      '@vostride/agent-qa-runner': 0.3.15
+      '@vostride/agent-qa-schema': 0.3.15
+      ai: 7.0.159(zod@4.6.7)
+      zod: 4.6.7
+
+  '@vostride/agent-qa-analytics@0.3.15(@opentelemetry/api@1.10.0)':
+    dependencies:
+      '@vostride/agent-qa-ids': 0.3.15
+      '@vostride/agent-qa-mcp': 0.3.15
+      '@vostride/agent-qa-schema': 0.3.15
+      id-agent: 1.2.0
+      posthog-node: 5.61.1(@opentelemetry/api@1.10.0)
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - '@opentelemetry/api'
+      - rxjs
+
+  '@vostride/agent-qa-android@0.3.15(@types/node@24.19.2)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(yauzl@3.4.0)':
+    dependencies:
+      '@vostride/agent-qa-appium-runtime': 0.3.15(@types/node@24.19.2)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      '@vostride/agent-qa-core': 0.3.15
+      '@vostride/agent-qa-ctrl': 0.3.15
+      '@vostride/agent-qa-runner-local': 0.3.15(@types/node@24.19.2)
+      '@vostride/agent-qa-schema': 0.3.15
+      webdriverio: 10.1.0(supports-color@8.1.1)(yauzl@3.4.0)
+    transitivePeerDependencies:
+      - '@types/node'
+      - bare-abort-controller
+      - bare-buffer
+      - bufferutil
+      - debug
+      - kerberos
+      - proxy-agent
+      - puppeteer-core
+      - react-native-b4a
+      - supports-color
+      - utf-8-validate
+      - yauzl
+
+  '@vostride/agent-qa-appium-runtime@0.3.15(@types/node@24.19.2)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)':
+    dependencies:
+      '@appium/base-driver': 11.0.0-beta.7(@appium/logger@3.0.0-beta.2)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      '@appium/base-plugin': 4.0.0-beta.7(@appium/logger@3.0.0-beta.2)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      '@appium/docutils': 4.0.0-beta.7(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      '@appium/http-server': 1.0.0-beta.7(@appium/logger@3.0.0-beta.2)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      '@appium/logger': 3.0.0-beta.2
+      '@appium/schema': 2.0.0-beta.4
+      '@appium/support': 8.0.0-beta.7(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      '@appium/types': 2.0.0-beta.6(@appium/logger@3.0.0-beta.2)
+      appium: 4.0.0-beta.8(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      appium-uiautomator2-driver: 9.0.2(@types/node@24.19.2)(appium@4.0.0-beta.8(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))
+      appium-xcuitest-driver: 13.0.8(@types/node@24.19.2)(appium@4.0.0-beta.8(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))
+      tree-kill: 1.2.2
+    transitivePeerDependencies:
+      - '@types/node'
+      - bare-abort-controller
+      - bare-buffer
+      - bufferutil
+      - debug
+      - react-native-b4a
+      - supports-color
+      - utf-8-validate
+
+  '@vostride/agent-qa-core@0.3.15':
+    dependencies:
+      '@vostride/agent-qa-ids': 0.3.15
+      '@vostride/agent-qa-plugin-kit': 0.3.15
+      '@vostride/agent-qa-runner': 0.3.15
+      '@vostride/agent-qa-schema': 0.3.15
+      ai: 7.0.159(zod@4.6.7)
+      ajv: 8.20.0
+      bytes: 3.1.2
+      fast-xml-parser: 5.11.2
+      glob: 14.0.3
+      ms: 2.1.3
+      picocolors: 1.1.1
+      semver: 7.8.5
+      yaml: 2.9.1
+      zod: 4.6.7
+
+  '@vostride/agent-qa-ctrl@0.3.15':
+    dependencies:
+      '@vostride/agent-qa-schema': 0.3.15
+      zod: 4.6.7
+
+  '@vostride/agent-qa-dashboard-ui@0.3.15':
+    dependencies:
+      '@vostride/agent-qa-ids': 0.3.15
+      '@vostride/agent-qa-schema': 0.3.15
+
+  '@vostride/agent-qa-dashboard@0.3.15(@types/node@24.19.2)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(yauzl@3.4.0)':
+    dependencies:
+      '@vostride/agent-qa-android': 0.3.15(@types/node@24.19.2)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(yauzl@3.4.0)
+      '@vostride/agent-qa-appium-runtime': 0.3.15(@types/node@24.19.2)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      '@vostride/agent-qa-core': 0.3.15
+      '@vostride/agent-qa-ctrl': 0.3.15
+      '@vostride/agent-qa-ids': 0.3.15
+      '@vostride/agent-qa-ios': 0.3.15(@types/node@24.19.2)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(yauzl@3.4.0)
+      '@vostride/agent-qa-model': 0.3.15(zod@4.6.7)
+      '@vostride/agent-qa-runner': 0.3.15
+      '@vostride/agent-qa-runner-local': 0.3.15(@types/node@24.19.2)
+      '@vostride/agent-qa-schema': 0.3.15
+      '@vostride/agent-qa-web': 0.3.15
+      ai: 7.0.159(zod@4.6.7)
+      ws: 8.23.1
+      yaml: 2.9.1
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - '@types/node'
+      - bare-abort-controller
+      - bare-buffer
+      - bufferutil
+      - debug
+      - kerberos
+      - proxy-agent
+      - puppeteer-core
+      - react-native-b4a
+      - supports-color
+      - utf-8-validate
+      - yauzl
+
+  '@vostride/agent-qa-eval-local@0.3.15(@types/node@24.19.2)':
+    dependencies:
+      '@vostride/agent-qa-eval': 0.3.15
+      '@vostride/agent-qa-model': 0.3.15(zod@4.6.7)
+      '@vostride/agent-qa-runner': 0.3.15
+      '@vostride/agent-qa-runner-local': 0.3.15(@types/node@24.19.2)
+      '@vostride/agent-qa-schema': 0.3.15
+      ai: 7.0.159(zod@4.6.7)
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - '@types/node'
+
+  '@vostride/agent-qa-eval@0.3.15':
+    dependencies:
+      '@vostride/agent-qa-runner': 0.3.15
+      '@vostride/agent-qa-schema': 0.3.15
+      ai: 7.0.159(zod@4.6.7)
+      zod: 4.6.7
+
+  '@vostride/agent-qa-ids@0.3.15':
+    dependencies:
+      id-agent: 1.2.0
+
+  '@vostride/agent-qa-ios@0.3.15(@types/node@24.19.2)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(yauzl@3.4.0)':
+    dependencies:
+      '@vostride/agent-qa-appium-runtime': 0.3.15(@types/node@24.19.2)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      '@vostride/agent-qa-core': 0.3.15
+      '@vostride/agent-qa-ctrl': 0.3.15
+      '@vostride/agent-qa-runner-local': 0.3.15(@types/node@24.19.2)
+      '@vostride/agent-qa-schema': 0.3.15
+      webdriverio: 10.1.0(supports-color@8.1.1)(yauzl@3.4.0)
+    transitivePeerDependencies:
+      - '@types/node'
+      - bare-abort-controller
+      - bare-buffer
+      - bufferutil
+      - debug
+      - kerberos
+      - proxy-agent
+      - puppeteer-core
+      - react-native-b4a
+      - supports-color
+      - utf-8-validate
+      - yauzl
+
+  '@vostride/agent-qa-knowledge-local@0.3.15(@types/node@24.19.2)':
+    dependencies:
+      '@huggingface/tokenizers': 0.2.0
+      '@huggingface/transformers': 4.3.2(@types/node@24.19.2)
+      '@vostride/agent-qa-agent': 0.3.15
+      '@vostride/agent-qa-runner': 0.3.15
+      '@vostride/agent-qa-safety': 0.3.15(zod@4.6.7)
+      '@vostride/agent-qa-schema': 0.3.15
+      sqlite-vec: 0.1.9
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - '@types/node'
+
+  '@vostride/agent-qa-mcp@0.3.15':
+    dependencies:
+      '@modelcontextprotocol/node': 2.1.2(@modelcontextprotocol/server@2.4.0)
+      '@modelcontextprotocol/server': 2.4.0
+      '@vostride/agent-qa-agent': 0.3.15
+      '@vostride/agent-qa-schema': 0.3.15
+
+  '@vostride/agent-qa-model@0.3.15(zod@4.6.7)':
+    dependencies:
+      '@ai-sdk/anthropic': 4.0.94(zod@4.6.7)
+      '@ai-sdk/google': 4.0.109(zod@4.6.7)
+      '@ai-sdk/openai': 4.0.106(zod@4.6.7)
+      '@ai-sdk/provider': 4.0.35
+      '@vostride/agent-qa-safety': 0.3.15(zod@4.6.7)
+      '@vostride/agent-qa-schema': 0.3.15
+      ai: 7.0.159(zod@4.6.7)
+    transitivePeerDependencies:
+      - zod
+
+  '@vostride/agent-qa-plugin-kit@0.3.15':
+    dependencies:
+      zod: 4.6.7
+
+  '@vostride/agent-qa-runner-local@0.3.15(@types/node@24.19.2)':
+    dependencies:
+      '@vostride/agent-qa-runner': 0.3.15
+      '@vostride/agent-qa-schema': 0.3.15
+      sharp: 0.35.5(@types/node@24.19.2)
+    transitivePeerDependencies:
+      - '@types/node'
+
+  '@vostride/agent-qa-runner@0.3.15':
+    dependencies:
+      '@vostride/agent-qa-ctrl': 0.3.15
+      '@vostride/agent-qa-safety': 0.3.15(zod@4.6.7)
+      '@vostride/agent-qa-schema': 0.3.15
+      ai: 7.0.159(zod@4.6.7)
+      zod: 4.6.7
+
+  '@vostride/agent-qa-safety-local@0.3.15(zod@4.6.7)':
+    dependencies:
+      '@vostride/agent-qa-safety': 0.3.15(zod@4.6.7)
+      '@vostride/agent-qa-schema': 0.3.15
+    transitivePeerDependencies:
+      - zod
+
+  '@vostride/agent-qa-safety@0.3.15(zod@4.6.7)':
+    dependencies:
+      '@vostride/agent-qa-schema': 0.3.15
+      ai: 7.0.159(zod@4.6.7)
+    transitivePeerDependencies:
+      - zod
+
+  '@vostride/agent-qa-schema@0.3.15':
+    dependencies:
+      zod: 4.6.7
+
+  '@vostride/agent-qa-subscription-auth@0.3.15': {}
+
+  '@vostride/agent-qa-web@0.3.15':
+    dependencies:
+      '@axe-core/playwright': 4.14.0(playwright-core@1.64.1)
+      '@vostride/agent-qa-ctrl': 0.3.15
+      '@vostride/agent-qa-schema': 0.3.15
+      playwright-core: 1.64.1
+
   '@wdio/config@10.1.0(supports-color@7.2.0)(yauzl@3.4.0)':
     dependencies:
       '@wdio/logger': 10.1.0
       '@wdio/types': 10.1.0
       '@wdio/utils': 10.1.0(supports-color@7.2.0)(yauzl@3.4.0)
+      deepmerge-ts: 8.0.2
+      glob: 14.0.3
+      import-meta-resolve: 4.2.0
+      jiti: 2.7.0
+    transitivePeerDependencies:
+      - proxy-agent
+      - supports-color
+      - yauzl
+
+  '@wdio/config@10.1.0(supports-color@8.1.1)(yauzl@3.4.0)':
+    dependencies:
+      '@wdio/logger': 10.1.0
+      '@wdio/types': 10.1.0
+      '@wdio/utils': 10.1.0(supports-color@8.1.1)(yauzl@3.4.0)
       deepmerge-ts: 8.0.2
       glob: 14.0.3
       import-meta-resolve: 4.2.0
@@ -8270,6 +8746,30 @@ snapshots:
       safaridriver: 3.0.0
       split2: 4.2.0
       wait-port: 1.1.0(supports-color@7.2.0)
+    transitivePeerDependencies:
+      - proxy-agent
+      - supports-color
+      - yauzl
+
+  '@wdio/utils@10.1.0(supports-color@8.1.1)(yauzl@3.4.0)':
+    dependencies:
+      '@puppeteer/browsers': 3.2.6(yauzl@3.4.0)
+      '@types/split2': 4.2.3
+      '@wdio/logger': 10.1.0
+      '@wdio/types': 10.1.0
+      aria-query: 5.3.2
+      decamelize: 6.0.1
+      deepmerge-ts: 8.0.2
+      edgedriver: 8.0.0(@wdio/logger@10.1.0)
+      electron-to-chromium: 1.5.472
+      geckodriver: 8.0.0(@wdio/logger@10.1.0)
+      get-port: 7.2.0
+      import-meta-resolve: 4.2.0
+      locate-app: 2.5.0
+      mitt: 3.0.1
+      safaridriver: 3.0.0
+      split2: 4.2.0
+      wait-port: 1.1.0(supports-color@8.1.1)
     transitivePeerDependencies:
       - proxy-agent
       - supports-color
@@ -8338,7 +8838,69 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  agent-base@6.0.2(supports-color@8.1.1):
+    dependencies:
+      debug: 4.4.3(supports-color@8.1.1)
+    transitivePeerDependencies:
+      - supports-color
+
   agent-base@9.0.0: {}
+
+  agent-qa@0.3.15(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(yauzl@3.4.0):
+    dependencies:
+      '@clack/core': 1.5.1
+      '@clack/prompts': 1.8.1
+      '@inquirer/input': 5.1.9(@types/node@24.19.2)
+      '@inquirer/password': 5.2.5(@types/node@24.19.2)
+      '@modelcontextprotocol/server': 2.4.0
+      '@sentry/node': 11.11.0
+      '@vostride/agent-qa-agent': 0.3.15
+      '@vostride/agent-qa-agent-local': 0.3.15(@types/node@24.19.2)
+      '@vostride/agent-qa-analytics': 0.3.15(@opentelemetry/api@1.10.0)
+      '@vostride/agent-qa-android': 0.3.15(@types/node@24.19.2)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(yauzl@3.4.0)
+      '@vostride/agent-qa-core': 0.3.15
+      '@vostride/agent-qa-dashboard': 0.3.15(@types/node@24.19.2)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(yauzl@3.4.0)
+      '@vostride/agent-qa-dashboard-ui': 0.3.15
+      '@vostride/agent-qa-eval': 0.3.15
+      '@vostride/agent-qa-eval-local': 0.3.15(@types/node@24.19.2)
+      '@vostride/agent-qa-ids': 0.3.15
+      '@vostride/agent-qa-ios': 0.3.15(@types/node@24.19.2)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(yauzl@3.4.0)
+      '@vostride/agent-qa-knowledge-local': 0.3.15(@types/node@24.19.2)
+      '@vostride/agent-qa-mcp': 0.3.15
+      '@vostride/agent-qa-model': 0.3.15(zod@4.6.7)
+      '@vostride/agent-qa-plugin-kit': 0.3.15
+      '@vostride/agent-qa-runner': 0.3.15
+      '@vostride/agent-qa-runner-local': 0.3.15(@types/node@24.19.2)
+      '@vostride/agent-qa-safety-local': 0.3.15(zod@4.6.7)
+      '@vostride/agent-qa-schema': 0.3.15
+      '@vostride/agent-qa-web': 0.3.15
+      ai: 7.0.159(zod@4.6.7)
+      chalk: 6.0.1
+      commander: 15.0.0
+      jsonc-parser: 3.3.1
+      ora: 10.0.0
+      picocolors: 1.1.1
+      playwright-core: 1.64.1
+      toml-eslint-parser: 1.0.3
+      yaml: 2.9.1
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - '@opentelemetry/api'
+      - '@types/node'
+      - bare-abort-controller
+      - bare-buffer
+      - bufferutil
+      - debug
+      - kerberos
+      - proxy-agent
+      - puppeteer-core
+      - react-native-b4a
+      - rollup
+      - rxjs
+      - supports-color
+      - utf-8-validate
+      - webpack
+      - yauzl
 
   ai@7.0.159(zod@4.6.7):
     dependencies:
@@ -8376,9 +8938,25 @@ snapshots:
     transitivePeerDependencies:
       - '@types/node'
 
+  appium-uiautomator2-driver@9.0.2(@types/node@24.19.2)(appium@4.0.0-beta.8(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)):
+    dependencies:
+      appium: 4.0.0-beta.8(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+    optionalDependencies:
+      sharp: 0.35.5(@types/node@24.19.2)
+    transitivePeerDependencies:
+      - '@types/node'
+
   appium-xcuitest-driver@13.0.8(@types/node@24.19.2)(appium@4.0.0-beta.8(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)):
     dependencies:
       appium: 4.0.0-beta.8(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
+    optionalDependencies:
+      sharp: 0.35.5(@types/node@24.19.2)
+    transitivePeerDependencies:
+      - '@types/node'
+
+  appium-xcuitest-driver@13.0.8(@types/node@24.19.2)(appium@4.0.0-beta.8(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)):
+    dependencies:
+      appium: 4.0.0-beta.8(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
     optionalDependencies:
       sharp: 0.35.5(@types/node@24.19.2)
     transitivePeerDependencies:
@@ -8400,6 +8978,40 @@ snapshots:
       argparse: 3.0.3
       asyncbox: 6.6.0
       axios: 1.20.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
+      lilconfig: 3.1.4
+      lru-cache: 11.5.3
+      normalize-package-data: 9.0.0
+      semver: 7.8.5
+      teen_process: 4.2.1
+      winston: 3.19.0
+      ws: 8.23.1
+      yaml: 2.9.1
+      yocto-spinner: 1.2.2
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - bufferutil
+      - debug
+      - react-native-b4a
+      - supports-color
+      - utf-8-validate
+
+  appium@4.0.0-beta.8(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1):
+    dependencies:
+      '@appium/base-driver': 11.0.0-beta.7(@appium/logger@3.0.0-beta.2)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      '@appium/base-plugin': 4.0.0-beta.7(@appium/logger@3.0.0-beta.2)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      '@appium/docutils': 4.0.0-beta.7(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      '@appium/http-server': 1.0.0-beta.7(@appium/logger@3.0.0-beta.2)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      '@appium/logger': 3.0.0-beta.2
+      '@appium/schema': 2.0.0-beta.4
+      '@appium/support': 8.0.0-beta.7(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      '@appium/types': 2.0.0-beta.6(@appium/logger@3.0.0-beta.2)
+      '@sidvind/better-ajv-errors': 7.0.0(ajv@8.20.0)
+      ajv: 8.20.0
+      ajv-formats: 3.0.1
+      argparse: 3.0.3
+      asyncbox: 6.6.0
+      axios: 1.20.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
       lilconfig: 3.1.4
       lru-cache: 11.5.3
       normalize-package-data: 9.0.0
@@ -8468,6 +9080,16 @@ snapshots:
       - debug
       - supports-color
 
+  axios@1.20.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1):
+    dependencies:
+      follow-redirects: 1.16.3(debug@4.4.3(supports-color@8.1.1))
+      form-data: 4.0.6
+      https-proxy-agent: 5.0.1(supports-color@8.1.1)
+      proxy-from-env: 2.1.0
+    transitivePeerDependencies:
+      - debug
+      - supports-color
+
   b4a@1.9.0: {}
 
   balanced-match@4.0.4: {}
@@ -8516,6 +9138,20 @@ snapshots:
       bytes: 3.1.2
       content-type: 2.1.0
       debug: 4.4.3(supports-color@7.2.0)
+      http-errors: 2.0.1
+      iconv-lite: 0.7.3
+      on-finished: 2.4.2
+      qs: 6.17.1
+      raw-body: 3.0.2
+      type-is: 2.1.0
+    transitivePeerDependencies:
+      - supports-color
+
+  body-parser@2.4.0(supports-color@8.1.1):
+    dependencies:
+      bytes: 3.1.2
+      content-type: 2.1.0
+      debug: 4.4.3(supports-color@8.1.1)
       http-errors: 2.0.1
       iconv-lite: 0.7.3
       on-finished: 2.4.2
@@ -8763,17 +9399,35 @@ snapshots:
     optionalDependencies:
       supports-color: 7.2.0
 
+  debug@2.6.9(supports-color@8.1.1):
+    dependencies:
+      ms: 2.0.0
+    optionalDependencies:
+      supports-color: 8.1.1
+
   debug@3.1.0(supports-color@7.2.0):
     dependencies:
       ms: 2.0.0
     optionalDependencies:
       supports-color: 7.2.0
 
+  debug@3.1.0(supports-color@8.1.1):
+    dependencies:
+      ms: 2.0.0
+    optionalDependencies:
+      supports-color: 8.1.1
+
   debug@4.4.3(supports-color@7.2.0):
     dependencies:
       ms: 2.1.3
     optionalDependencies:
       supports-color: 7.2.0
+
+  debug@4.4.3(supports-color@8.1.1):
+    dependencies:
+      ms: 2.1.3
+    optionalDependencies:
+      supports-color: 8.1.1
 
   decamelize@6.0.1: {}
 
@@ -8964,6 +9618,39 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  express@5.3.0(supports-color@8.1.1):
+    dependencies:
+      accepts: 2.0.0
+      body-parser: 2.4.0(supports-color@8.1.1)
+      content-disposition: 2.0.1
+      content-type: 2.1.0
+      cookie: 0.7.2
+      cookie-signature: 1.2.2
+      debug: 4.4.3(supports-color@8.1.1)
+      depd: 2.0.0
+      encodeurl: 2.0.1
+      escape-html: 1.0.3
+      etag: 1.8.1
+      finalhandler: 2.1.1(supports-color@8.1.1)
+      fresh: 2.0.0
+      http-errors: 2.0.1
+      merge-descriptors: 2.0.0
+      mime-types: 3.0.2
+      on-finished: 2.4.2
+      once: 1.4.0
+      parseurl: 1.3.3
+      proxy-addr: 2.0.8
+      qs: 6.17.1
+      range-parser: 1.3.0
+      router: 2.2.0(supports-color@8.1.1)
+      send: 1.2.1(supports-color@8.1.1)
+      serve-static: 2.2.1(supports-color@8.1.1)
+      statuses: 2.0.2
+      type-is: 2.1.0
+      vary: 1.1.2
+    transitivePeerDependencies:
+      - supports-color
+
   fast-deep-equal@3.1.3: {}
 
   fast-fifo@1.3.2: {}
@@ -9017,6 +9704,17 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  finalhandler@2.1.1(supports-color@8.1.1):
+    dependencies:
+      debug: 4.4.3(supports-color@8.1.1)
+      encodeurl: 2.0.1
+      escape-html: 1.0.3
+      on-finished: 2.4.2
+      parseurl: 1.3.3
+      statuses: 2.0.2
+    transitivePeerDependencies:
+      - supports-color
+
   flatbuffers@25.9.23: {}
 
   fn.name@1.1.0: {}
@@ -9024,6 +9722,10 @@ snapshots:
   follow-redirects@1.16.3(debug@4.4.3(supports-color@7.2.0)):
     optionalDependencies:
       debug: 4.4.3(supports-color@7.2.0)
+
+  follow-redirects@1.16.3(debug@4.4.3(supports-color@8.1.1)):
+    optionalDependencies:
+      debug: 4.4.3(supports-color@8.1.1)
 
   form-data@4.0.6:
     dependencies:
@@ -9180,10 +9882,26 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  https-proxy-agent@5.0.1(supports-color@8.1.1):
+    dependencies:
+      agent-base: 6.0.2(supports-color@8.1.1)
+      debug: 4.4.3(supports-color@8.1.1)
+    transitivePeerDependencies:
+      - supports-color
+
   https-proxy-agent@9.1.0(supports-color@7.2.0):
     dependencies:
       agent-base: 9.0.0
       debug: 4.4.3(supports-color@7.2.0)
+      proxy-agent-negotiate: 1.1.0
+    transitivePeerDependencies:
+      - kerberos
+      - supports-color
+
+  https-proxy-agent@9.1.0(supports-color@8.1.1):
+    dependencies:
+      agent-base: 9.0.0
+      debug: 4.4.3(supports-color@8.1.1)
       proxy-agent-negotiate: 1.1.0
     transitivePeerDependencies:
       - kerberos
@@ -9485,6 +10203,15 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  method-override@3.0.0(supports-color@8.1.1):
+    dependencies:
+      debug: 3.1.0(supports-color@8.1.1)
+      methods: 1.1.2
+      parseurl: 1.3.3
+      vary: 1.1.2
+    transitivePeerDependencies:
+      - supports-color
+
   methods@1.1.2: {}
 
   mime-db@1.52.0: {}
@@ -9521,6 +10248,16 @@ snapshots:
     dependencies:
       basic-auth: 2.0.1
       debug: 2.6.9(supports-color@7.2.0)
+      depd: 2.0.0
+      on-finished: 2.4.2
+      on-headers: 1.1.0
+    transitivePeerDependencies:
+      - supports-color
+
+  morgan@1.12.1(supports-color@8.1.1):
+    dependencies:
+      basic-auth: 2.0.1
+      debug: 2.6.9(supports-color@8.1.1)
       depd: 2.0.0
       on-finished: 2.4.2
       on-headers: 1.1.0
@@ -10074,6 +10811,16 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  router@2.2.0(supports-color@8.1.1):
+    dependencies:
+      debug: 4.4.3(supports-color@8.1.1)
+      depd: 2.0.0
+      is-promise: 4.0.0
+      parseurl: 1.3.3
+      path-to-regexp: 8.4.2
+    transitivePeerDependencies:
+      - supports-color
+
   sade@1.8.1:
     dependencies:
       mri: 1.2.0
@@ -10120,6 +10867,22 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  send@1.2.1(supports-color@8.1.1):
+    dependencies:
+      debug: 4.4.3(supports-color@8.1.1)
+      encodeurl: 2.0.1
+      escape-html: 1.0.3
+      etag: 1.8.1
+      fresh: 2.0.0
+      http-errors: 2.0.1
+      mime-types: 3.0.2
+      ms: 2.1.3
+      on-finished: 2.4.2
+      range-parser: 1.3.0
+      statuses: 2.0.2
+    transitivePeerDependencies:
+      - supports-color
+
   sentry@0.45.0: {}
 
   serialize-error@13.0.2:
@@ -10137,6 +10900,15 @@ snapshots:
       escape-html: 1.0.3
       parseurl: 1.3.3
       send: 1.2.1(supports-color@7.2.0)
+    transitivePeerDependencies:
+      - supports-color
+
+  serve-static@2.2.1(supports-color@8.1.1):
+    dependencies:
+      encodeurl: 2.0.1
+      escape-html: 1.0.3
+      parseurl: 1.3.3
+      send: 1.2.1(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
 
@@ -10605,6 +11377,14 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  wait-port@1.1.0(supports-color@8.1.1):
+    dependencies:
+      chalk: 4.1.2
+      commander: 9.5.0
+      debug: 4.4.3(supports-color@8.1.1)
+    transitivePeerDependencies:
+      - supports-color
+
   walk-up-path@4.0.0: {}
 
   webdriver@10.1.0(supports-color@7.2.0)(yauzl@3.4.0):
@@ -10618,6 +11398,27 @@ snapshots:
       '@wdio/utils': 10.1.0(supports-color@7.2.0)(yauzl@3.4.0)
       deepmerge-ts: 8.0.2
       https-proxy-agent: 9.1.0(supports-color@7.2.0)
+      undici: 8.12.3
+      ws: 8.23.1
+    transitivePeerDependencies:
+      - bufferutil
+      - kerberos
+      - proxy-agent
+      - supports-color
+      - utf-8-validate
+      - yauzl
+
+  webdriver@10.1.0(supports-color@8.1.1)(yauzl@3.4.0):
+    dependencies:
+      '@types/node': 22.20.5
+      '@types/ws': 8.18.2
+      '@wdio/config': 10.1.0(supports-color@8.1.1)(yauzl@3.4.0)
+      '@wdio/logger': 10.1.0
+      '@wdio/protocols': 10.0.2
+      '@wdio/types': 10.1.0
+      '@wdio/utils': 10.1.0(supports-color@8.1.1)(yauzl@3.4.0)
+      deepmerge-ts: 8.0.2
+      https-proxy-agent: 9.1.0(supports-color@8.1.1)
       undici: 8.12.3
       ws: 8.23.1
     transitivePeerDependencies:
@@ -10653,6 +11454,42 @@ snapshots:
       serialize-error: 13.0.2
       urlpattern-polyfill: 10.1.0
       webdriver: 10.1.0(supports-color@7.2.0)(yauzl@3.4.0)
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - bufferutil
+      - kerberos
+      - proxy-agent
+      - react-native-b4a
+      - supports-color
+      - utf-8-validate
+      - yauzl
+
+  webdriverio@10.1.0(supports-color@8.1.1)(yauzl@3.4.0):
+    dependencies:
+      '@types/node': 22.20.5
+      '@types/sinonjs__fake-timers': 15.0.1
+      '@wdio/config': 10.1.0(supports-color@8.1.1)(yauzl@3.4.0)
+      '@wdio/logger': 10.1.0
+      '@wdio/protocols': 10.0.2
+      '@wdio/repl': 10.0.0
+      '@wdio/types': 10.1.0
+      '@wdio/utils': 10.1.0(supports-color@8.1.1)(yauzl@3.4.0)
+      archiver: 8.0.0
+      aria-query: 5.3.2
+      cheerio: 1.2.0
+      css-shorthand-properties: 1.1.2
+      css-value: 0.0.1
+      grapheme-splitter: 1.0.4
+      htmlfy: 0.8.1
+      is-plain-obj: 4.1.0
+      jszip: 3.10.2
+      lodash.clonedeep: 4.5.0
+      query-selector-shadow-dom: 1.0.1
+      rgb2hex: 0.2.5
+      serialize-error: 13.0.2
+      urlpattern-polyfill: 10.1.0
+      webdriver: 10.1.0(supports-color@8.1.1)(yauzl@3.4.0)
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer

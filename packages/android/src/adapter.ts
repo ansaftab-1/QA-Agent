@@ -12,7 +12,6 @@ import type {
   PlatformAdapter,
   LiveStreamCapability,
   PlatformConfig,
-  RecordingCapability,
   RemoteDeviceConfig,
   RemoteHeartbeat,
   RemoteLease,
@@ -687,7 +686,6 @@ export class AndroidPlatformAdapter implements PlatformAdapter<'android'> {
   private activeWebContext: string | null = null
   // Cached so we skip redundant switchContext round-trips.
   private currentContext: string | null = null
-  private recordingCapability: RecordingCapability | undefined
   private liveStreamCapability: LiveStreamCapability | undefined
   private consoleLogs: ConsoleLogEntry[] = []
   private consoleDrainIndex = 0
@@ -843,8 +841,6 @@ export class AndroidPlatformAdapter implements PlatformAdapter<'android'> {
   }
 
   async cleanup(): Promise<void> {
-    try { await this.recordingCapability?.stop() } catch { /* best-effort */ }
-    this.recordingCapability = undefined
     try { await this.liveStreamCapability?.stop() } catch { /* best-effort */ }
     this.liveStreamCapability = undefined
 
@@ -1112,73 +1108,6 @@ export class AndroidPlatformAdapter implements PlatformAdapter<'android'> {
       capture: () => this.holdingHeartbeat(() => this.captureScreenshot()),
     })
     return this.liveStreamCapability
-  }
-
-  get recording(): RecordingCapability | undefined {
-    const driver = this.driver
-    const config = this.config?.recording
-    if (!driver || !config) return undefined
-    if (this.recordingCapability) return this.recordingCapability
-    const hold = <T>(work: () => Promise<T>): Promise<T> => this.holdingHeartbeat(work)
-    let running = false
-    let busy = false
-    let needsCleanup = false
-    async function recover() {
-      if (!needsCleanup) return
-      await driver!.stopRecordingScreen()
-      needsCleanup = false
-    }
-    this.recordingCapability = {
-      async start() {
-        if (busy || running) throw new Error('Recording already started')
-        busy = true
-        try {
-          await recover()
-          const videoSize = config.videoSize
-            ? `${config.videoSize.width}x${config.videoSize.height}`
-            : undefined
-          needsCleanup = true
-          try {
-            await hold(() =>
-              driver.startRecordingScreen({ videoSize, timeLimit: 1800, forceRestart: true }),
-            )
-          } catch (error) {
-            try { await recover() } catch { /* Retry driver cleanup before reuse. */ }
-            throw error
-          }
-          needsCleanup = false
-          running = true
-          return {}
-        } finally { busy = false }
-      },
-      async stop() {
-        if (busy) throw new Error('Recording operation already in progress')
-        busy = true
-        try {
-          if (!running) { await recover(); return undefined }
-          running = false
-          let base64Video: string
-          try {
-            base64Video = await hold(() => driver.stopRecordingScreen())
-          } catch (error) {
-            needsCleanup = true
-            try { await recover() } catch { /* Retry driver cleanup before reuse. */ }
-            throw error
-          }
-          if (!base64Video) return undefined
-          await mkdir(config.videoDir, { recursive: true })
-          const stagingPath = join(config.videoDir, `${randomUUID()}.mp4`)
-          try {
-            await writeFile(stagingPath, Buffer.from(base64Video, 'base64'))
-          } catch (error) {
-            await rm(stagingPath, { force: true }).catch(() => undefined)
-            throw error
-          }
-          return { stagingPath, contentType: 'video/mp4' }
-        } finally { busy = false }
-      },
-    }
-    return this.recordingCapability
   }
 
   // Where this test ran; undefined before setup and after cleanup.

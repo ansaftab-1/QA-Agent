@@ -26,3 +26,21 @@ agent-qa runs plain-English tests against real web, Android and iOS apps, keeps 
 - `.agent-qa/` (runtime files)
 - `AGENT_QA_*` env vars, `agent_qa_*` MCP tools
 - npm: `agent-qa`, `@vostride/agent-qa-*`
+
+<!-- agent-qa init:start -->
+## agent-qa
+This project is tested with agent-qa. Read its data through
+agent-qa's commands (CLI with --json, or the agent_qa_* tools of
+the agent-qa MCP server), never through .agent-qa/ files,
+SQLite or index files.
+- Runs: `npx agent-qa runs list`, then `npx agent-qa runs overview <runId>`
+- Knowledge: read agent-qa-knowledge/AGENTS.md first
+- Secrets: only the values in `workspace.secretsFile` are masked,
+  shown as `[secret:<name>]`; use temporary, limited test credentials
+- Skills (agent-qa 0.3.15):
+  - agent-qa-authoring: Author agent-qa tests safely
+  - agent-qa-debug-fix: Debug and fix failed agent-qa runs
+  - agent-qa-knowledge: Read agent-qa runs, evidence and knowledge
+  - agent-qa-result-triage: Triage agent-qa run failures
+- Skills or MCP server missing or stale: run `npx agent-qa init`
+<!-- agent-qa init:end -->

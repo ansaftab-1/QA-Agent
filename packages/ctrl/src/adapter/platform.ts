@@ -14,8 +14,6 @@ import type {
   Platform,
   PlatformBase,
   Point,
-  RecordingContentType,
-  RecordingAnnotationWitness,
   ScreenState,
   Viewport,
 } from '@vostride/agent-qa-schema'
@@ -42,22 +40,6 @@ export interface LiveStreamCapability {
   start(onFrame: (frame: LiveFrame) => void): Promise<void>
   ack(frameId: number): Promise<void>
   stop(): Promise<void>
-}
-
-export interface RecordingStart {
-  zeroMs?: number
-}
-
-export interface RecordingStop {
-  stagingPath: string
-  contentType: RecordingContentType
-}
-
-export interface RecordingCapability {
-  start(): Promise<RecordingStart>
-  stop(): Promise<RecordingStop | undefined>
-  /** Bracket one actual execution; completion withholds unsupported or changed scenes. */
-  beginAnnotation?(): (() => RecordingAnnotationWitness | undefined) | undefined
 }
 
 export interface OperationCaptureSupport {
@@ -163,7 +145,6 @@ export interface PlatformAdapter<P extends Platform = Platform> {
   captureShot?(request: ShotCaptureRequest): Promise<ShotCapture | undefined>
   // Absent means no continuous stream; an adapter whose `screenshot()` mutates state has its own.
   readonly liveStream?: LiveStreamCapability
-  readonly recording?: RecordingCapability
   // Absent means none; the loop then records both as unavailable.
   readonly operationCaptureSupport?: OperationCaptureSupport
   drainConsoleLogs?(level?: string): ConsoleLogEntry[]

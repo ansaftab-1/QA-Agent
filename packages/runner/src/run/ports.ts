@@ -24,6 +24,10 @@ import type { EvidenceArtifactStorePort, LoopEventEmitPort, SecretRedactorPort }
 import type { HookDefinition, HookResult } from '../hooks/types.js'
 import type { LiveStreamCapability, RuntimeAuthStateConfig } from '@vostride/agent-qa-ctrl/adapter'
 import type { RunTimerPort } from '@vostride/agent-qa-ctrl/adapter'
+import type { CheckpointStore, RunCheckpoint } from '../comprehensive/checkpoint.js'
+import type { CoverageReport } from '../comprehensive/coverage.js'
+import type { ComprehensiveEvidenceRecord } from '../comprehensive/evidence.js'
+import type { RecoveryOutcome } from '../comprehensive/recovery.js'
 import type { ConfigDigests } from './config-digests.js'
 
 export type {
@@ -236,4 +240,15 @@ export interface RunConfig {
   workers?: number
   // A failed group runs again from its first member while retries are left; absent, it never does.
   groupAttempts?: GroupAttemptsPort
+  // When true (comprehensive mode), disable fail-fast group poisoning so all independent tests run.
+  continueOnFailure?: boolean
+  // Optional overall run timeout in milliseconds (e.g., 8h in comprehensive mode).
+  runTimeoutMs?: number
+  // Optional durable checkpoint store and resume state for interrupted runs.
+  checkpointStore?: CheckpointStore
+  resumeFromCheckpoint?: RunCheckpoint
+  onCheckpointUpdated?: (checkpoint: RunCheckpoint) => void
+  collectedIssues?: readonly ComprehensiveEvidenceRecord[]
+  recoveryHistory?: readonly RecoveryOutcome[]
+  coverageReport?: CoverageReport
 }

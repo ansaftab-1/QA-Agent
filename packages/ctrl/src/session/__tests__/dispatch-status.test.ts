@@ -678,21 +678,8 @@ describe('a send that is cut short', () => {
     })
   })
 
-  it('refuses a send whose signal is already aborted, with no adapter call and no annotation', async () => {
+  it('refuses a send whose signal is already aborted, with no adapter call', async () => {
     const fake = makeFakeAdapter()
-    const events: string[] = []
-    fake.adapter.recording = {
-      async start() {
-        return {}
-      },
-      async stop() {
-        return undefined
-      },
-      beginAnnotation: () => {
-        events.push('begin')
-        return () => witness
-      },
-    }
     const session = createCtrlSession(fake.adapter)
     const controller = new AbortController()
     controller.abort(stepTimeout())
@@ -710,7 +697,6 @@ describe('a send that is cut short', () => {
       error: NOT_SENT,
     })
     expect(fake.calls).toStrictEqual([])
-    expect(events).toStrictEqual([])
   })
 
   it('waits for the adapter with no bound when it is given no signal', async () => {
@@ -1053,72 +1039,6 @@ describe('the row decision at dispatch and the proposal agree', () => {
       { row: 'Stop', sent: 1, handed: false, proposed: false },
       { row: '  ', sent: 1, handed: false, proposed: false },
     ])
-  })
-})
-
-describe('the annotation callbacks bracket the send and never stop it', () => {
-  const recordingWith = (
-    beginAnnotation: () => (() => RecordingAnnotationWitness | undefined) | undefined,
-  ) => ({
-    async start() {
-      return {}
-    },
-    async stop() {
-      return undefined
-    },
-    beginAnnotation,
-  })
-
-  it('sends when beginning an annotation throws', async () => {
-    const fake = makeFakeAdapter()
-    fake.adapter.recording = recordingWith(() => {
-      throw new Error('recorder is gone')
-    })
-    const session = createCtrlSession(fake.adapter)
-
-    const dispatched = await session.dispatch(click, { decidedBy: 'agent-qa-loop' })
-
-    expect(dispatched).toStrictEqual({ status: 'dispatched', ...loop, result: { success: true } })
-    expect(fake.executed).toHaveLength(1)
-  })
-
-  it('sends and withholds the interval when finishing an annotation throws', async () => {
-    const fake = makeFakeAdapter()
-    fake.adapter.recording = recordingWith(() => () => {
-      throw new Error('scene changed')
-    })
-    const session = createCtrlSession(fake.adapter)
-
-    const dispatched = await session.dispatch(click, { decidedBy: 'agent-qa-loop' })
-
-    expect(dispatched).toStrictEqual({ status: 'dispatched', ...loop, result: { success: true } })
-    expect(fake.executed).toHaveLength(1)
-  })
-
-  it('brackets the send with a recording added after the session was built', async () => {
-    const fake = makeFakeAdapter()
-    const session = createCtrlSession(fake.adapter)
-    const events: string[] = []
-    fake.adapter.execute = async () => {
-      events.push('execute')
-      return { success: true }
-    }
-    fake.adapter.recording = recordingWith(() => {
-      events.push('begin')
-      return () => {
-        events.push('finish')
-        return witness
-      }
-    })
-
-    const dispatched = await session.dispatch(click, { decidedBy: 'agent-qa-loop' })
-
-    expect(events).toStrictEqual(['begin', 'execute', 'finish'])
-    expect(dispatched).toStrictEqual({
-      status: 'dispatched',
-      ...loop,
-      result: { success: true, recordingAnnotation: witness },
-    })
   })
 })
 
