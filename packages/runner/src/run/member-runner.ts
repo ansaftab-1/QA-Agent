@@ -2,18 +2,14 @@
 
 import type { LanguageModel } from 'ai'
 import type { StepModelScopeFactory, StepModelScopeKey } from './ports.js'
-import { computeToolSchemaDigest, RecordingEntrySchema } from '@vostride/agent-qa-schema'
+import { computeToolSchemaDigest } from '@vostride/agent-qa-schema'
 import type {
   DeclaredModelProfile,
-  RecordingEntry,
   TestRetryScheduledPayload,
-  VideoMode,
 } from '@vostride/agent-qa-schema'
 import type {
   Action,
   ActionResult,
-  RecordingCapability,
-  RecordingStop,
   RuntimeAuthStateConfig,
 } from '@vostride/agent-qa-ctrl/adapter'
 import type { AccessibilityViolation } from '@vostride/agent-qa-ctrl/adapter'
@@ -32,6 +28,14 @@ import type {
 import type { ActionPlanCache } from '../cache/port.js'
 import type { StorageStatePort } from '@vostride/agent-qa-ctrl'
 import type { KnowledgeHintReader } from '../knowledge-hint-reader.js'
+import {
+  attemptAutomaticRecovery,
+  collectFailureEvidence,
+  detectIssuesFromEvidence,
+  type ComprehensiveEvidenceRecord,
+  type RecoveryHooks,
+  type RecoveryOutcome,
+} from '../comprehensive/index.js'
 import type { UniqueValueGenerator } from '@vostride/agent-qa-ctrl'
 import type { CtrlBoundAdapter } from '@vostride/agent-qa-ctrl'
 import type {
@@ -84,8 +88,10 @@ async function settleWithin(settling: () => Promise<void>, ms: number): Promise<
 
 /** A single member-test step — a bare instruction or an object carrying per-step knobs. */
 export interface MemberStepSpec {
+  id?: string
   step: string
   timeout?: number
+  dependsOn?: readonly (string | number)[]
   capture?: {
     variable: string
     method?: ExtractionMethod
@@ -213,7 +219,14 @@ export interface MemberRunConfig {
 
   // --- run config ---
   captureScreenshots?: boolean
-  video?: VideoMode
+  continueOnFailure?: boolean
+  recordUntestedSteps?: boolean
+  autoRecovery?: boolean
+  maxRecoveryRetries?: number
+  recoveryHooks?: RecoveryHooks
+  onFailureEvidence?: (record: ComprehensiveEvidenceRecord) => void
+  onRecoveryOutcome?: (outcome: RecoveryOutcome) => void
+  completedStepKeys?: ReadonlySet<string>
   accessibility?: {
     enabled: boolean
     standard?: 'wcag2a' | 'wcag2aa' | 'wcag2aaa'
@@ -259,67 +272,6 @@ export type AttemptStart =
 interface RerunContext {
   attempt: number
   previousFailureSummary?: string
-}
-
-type AttemptRecording =
-  | RecordingEntry
-  | ({ state: 'staged'; durationMs?: number } & RecordingStop)
-
-type StartedRecording =
-  | { state: 'started'; capability: RecordingCapability; zeroMs?: number }
-  | RecordingEntry
-
-async function startAttemptRecording(config: MemberRunConfig): Promise<StartedRecording> {
-  if (!config.video || config.video === 'never') return { state: 'absent', reason: 'not-captured' }
-  const capability = config.bound.adapter.recording
-  if (!capability) return { state: 'absent', reason: 'unsupported' }
-  try {
-    const { zeroMs } = await capability.start()
-    return { state: 'started', capability, ...(zeroMs !== undefined ? { zeroMs } : {}) }
-  } catch {
-    return { state: 'absent', reason: 'failed' }
-  }
-}
-
-async function stopAttemptRecording(started: StartedRecording): Promise<AttemptRecording> {
-  if (started.state !== 'started') return started
-  const stoppedAt = performance.now()
-  try {
-    const staged = await started.capability.stop()
-    if (!staged) return { state: 'absent', reason: 'failed' }
-    return {
-      state: 'staged', ...staged,
-      ...(started.zeroMs !== undefined ? { durationMs: Math.round(stoppedAt - started.zeroMs) } : {}),
-    }
-  } catch {
-    return { state: 'absent', reason: 'failed' }
-  }
-}
-
-function settleMemberRecording(
-  recording: AttemptRecording,
-  config: MemberRunConfig,
-  discard: boolean,
-): RecordingEntry {
-  if (recording.state !== 'staged') return recording
-  let persisted = false
-  try {
-    if (discard) return { state: 'absent', reason: 'not-captured' }
-    if (!config.evidenceArtifacts?.persistRecording) return { state: 'absent', reason: 'failed' }
-    const { ref, byteLength } = config.evidenceArtifacts.persistRecording(recording.stagingPath)
-    const entry = RecordingEntrySchema.parse({
-      state: 'present', ref, byteLength, contentType: recording.contentType,
-      ...(recording.durationMs !== undefined ? { durationMs: recording.durationMs } : {}),
-    })
-    persisted = true
-    return entry
-  } catch {
-    return { state: 'absent', reason: 'failed' }
-  } finally {
-    if (!persisted) {
-      try { config.evidenceArtifacts?.discardRecording?.(recording.stagingPath) } catch {}
-    }
-  }
 }
 
 function getErrorMessage(error: unknown): string {
@@ -384,7 +336,7 @@ async function runMemberAttempt(
   config: MemberRunConfig,
   toolSchemaDigest: string,
   rerunContext?: RerunContext,
-): Promise<{ result: TestResult; recording: AttemptRecording }> {
+): Promise<TestResult> {
   const startTime = performance.now()
   const steps: StepResult[] = []
   const previousSteps: {
@@ -501,20 +453,78 @@ async function runMemberAttempt(
   const procedureFlow: { carry?: ProcedureFlowCarry } = {}
   // This member's downloads and latest clipboard write, carried to its later steps.
   const carriedArtifacts: CarriedArtifacts = { downloads: [] }
+  const stepStatusesByKey = new Map<string | number, StepResult['status']>()
+  const recordStepStatus = (idx: number, def: string | MemberStepSpec, status: StepResult['status']) => {
+    stepStatusesByKey.set(idx, status)
+    if (typeof def !== 'string' && def.id) {
+      stepStatusesByKey.set(def.id, status)
+    }
+  }
+  const markRemainingUntested = (fromIndex: number) => {
+    if (!config.recordUntestedSteps) return
+    for (let j = fromIndex; j < member.steps.length; j++) {
+      const remainingDef = member.steps[j]
+      const remainingText = memberStepText(remainingDef)
+      const untested: StepResult = {
+        name: remainingText,
+        status: 'untested',
+        lifecycleStatus: 'untested',
+        duration: 0,
+      }
+      recordBeforeStart(j, remainingText, untested)
+      recordStepStatus(j, remainingDef, 'untested')
+    }
+  }
 
-  const startedRecording = await startAttemptRecording(config)
-  let recording: AttemptRecording
-  let completedAttempt = false
   try {
 
   for (let stepIndex = 0; shouldRunSteps && stepIndex < member.steps.length; stepIndex++) {
-    if (cancelled) break
+    if (cancelled) {
+      markRemainingUntested(stepIndex)
+      break
+    }
     const stepDef = member.steps[stepIndex]
     const rawInstruction = memberStepText(stepDef)
     if (testDeadline && testTimeout && performance.now() >= testDeadline) {
-      recordBeforeStart(stepIndex, rawInstruction, createTimeoutStepResult(rawInstruction, 'test', testTimeout))
+      const timedOutStep = createTimeoutStepResult(rawInstruction, 'test', testTimeout)
+      recordBeforeStart(stepIndex, rawInstruction, timedOutStep)
+      recordStepStatus(stepIndex, stepDef, timedOutStep.status)
       testFailed = true
+      markRemainingUntested(stepIndex + 1)
       break
+    }
+
+    if (typeof stepDef !== 'string' && stepDef.dependsOn && stepDef.dependsOn.length > 0) {
+      const failedDeps = stepDef.dependsOn.filter((dep) => {
+        const depStatus = stepStatusesByKey.get(dep)
+        return depStatus !== 'passed' && depStatus !== 'healed'
+      })
+      if (failedDeps.length > 0) {
+        const blockedResult: StepResult = {
+          name: rawInstruction,
+          status: 'blocked',
+          lifecycleStatus: 'blocked',
+          blockedBy: failedDeps.map(String),
+          duration: 0,
+          error: `Blocked by failed prerequisite step(s): ${failedDeps.join(', ')}`,
+        }
+        recordBeforeStart(stepIndex, rawInstruction, blockedResult)
+        recordStepStatus(stepIndex, stepDef, 'blocked')
+        testFailed = true
+        continue
+      }
+    }
+
+    if (config.completedStepKeys?.has(`${member.testId}:${stepIndex}`)) {
+      const resumedStep: StepResult = {
+        name: rawInstruction,
+        status: 'passed',
+        lifecycleStatus: 'passed',
+        duration: 0,
+      }
+      recordBeforeStart(stepIndex, rawInstruction, resumedStep)
+      recordStepStatus(stepIndex, stepDef, 'passed')
+      continue
     }
 
     const perStepTimeout = typeof stepDef !== 'string' ? stepDef.timeout : undefined
@@ -803,8 +813,6 @@ async function runMemberAttempt(
 
     const ports: LoopPorts = {
       session: config.bound.session,
-      ...(startedRecording.state === 'started' && startedRecording.zeroMs !== undefined
-        ? { recordingZeroMs: startedRecording.zeroMs } : {}),
       planner: modelScope?.planner ?? config.planner,
       verifier: modelScope ? modelScope.verifier : config.verifier,
       cache: config.cache,
@@ -1055,11 +1063,71 @@ async function runMemberAttempt(
       clearStepScope()
     }
 
-    recordResult(result)
+    if (result.status === 'failed' && !config.abortSignal.aborted && !cancelled && (config.autoRecovery || config.onFailureEvidence)) {
+      const detectedIssues = detectIssuesFromEvidence({
+        errorMessage: result.error,
+        stepDurationMs: result.duration,
+        actionType: result.action?.type,
+      })
+      const preRecoveryEvidence = collectFailureEvidence({
+        testName: member.name,
+        currentScreen: result.trace?.screenStateBefore,
+        currentAction: rawInstruction,
+        actualResult: result.error ?? 'Step failed',
+        screenshotBefore: result.screenshotBefore,
+        screenshotAfter: result.screenshot,
+        detectedIssues,
+        artifactStore: config.evidenceArtifacts,
+        secretRedactor: config.secretRedactor,
+      })
+      config.onFailureEvidence?.(preRecoveryEvidence)
 
-    if (result.status === 'failed') {
+      if (config.autoRecovery) {
+        const recovery = await attemptAutomaticRecovery({
+          adapter: config.bound.adapter,
+          stepInstruction: rawInstruction,
+          action: result.action,
+          originalResult: result,
+          maxRetries: config.maxRecoveryRetries ?? 3,
+          retryStep: () => executeStep(rawInstruction, ports, {
+            stepInstruction: rawInstruction,
+            testName: member.name,
+            testContext: member.context,
+            suiteContext: config.suiteContext,
+            stepNumber: stepIndex + 1,
+            stepCount: member.steps.length,
+            previousSteps: previousSteps.slice(-(config.plannerConfig?.previousStepCount ?? 5)),
+            plannerModel: config.plannerModel,
+            verifierModel: config.verifierModel,
+            variables: {},
+            isRerun: false,
+            plannerConfig: config.plannerConfig,
+            contextWindow: config.contextWindow,
+          }),
+          hooks: config.recoveryHooks,
+          abortSignal: config.abortSignal,
+        })
+        config.onRecoveryOutcome?.(recovery)
+        if (recovery.recovered && recovery.finalResult) {
+          result = { ...recovery.finalResult, id: result.id }
+        }
+      }
+    }
+
+    recordResult(result)
+    recordStepStatus(stepIndex, stepDef, result.status)
+
+    if (
+      result.status === 'failed' ||
+      result.status === 'blocked' ||
+      result.status === 'timeout' ||
+      result.status === 'untested'
+    ) {
       testFailed = true
-      break
+      if (config.abortSignal.aborted) {
+        markRemainingUntested(stepIndex + 1)
+        break
+      }
     }
 
     const outcomeParts: string[] = [result.status]
@@ -1077,10 +1145,7 @@ async function runMemberAttempt(
     })
   }
 
-  completedAttempt = true
   } finally {
-    recording = await stopAttemptRecording(startedRecording)
-    if (!completedAttempt) settleMemberRecording(recording, config, true)
     config.abortSignal.removeEventListener('abort', onExternalAbort)
     if (testDeadlineTimer) clearTimeout(testDeadlineTimer)
   }
@@ -1106,7 +1171,7 @@ async function runMemberAttempt(
         ? `Test cancelled after ${steps.length} step(s)`
         : undefined
 
-  return { recording, result: {
+  return {
     runId: undefined,
     name: member.name,
     filePath: member.filePath,
@@ -1117,7 +1182,7 @@ async function runMemberAttempt(
     ...(isDisconnected && !cancelled && failureSummary !== undefined
       ? { infrastructure: { cause: 'session-disconnected' as const, message: failureSummary } }
       : {}),
-  } }
+  }
 }
 
 // Attempts run inside the member; the final attempt's TestResult leaves, with `retryCount` and the
@@ -1162,16 +1227,13 @@ export async function runMemberTest(
       attempt > 0 ? { attempt, previousFailureSummary } : config.rerun
     const start = config.beginAttempt ? await config.beginAttempt(attempt) : undefined
     let attemptResult: TestResult
-    let recording: AttemptRecording
     if (start && 'failed' in start) {
       attemptResult = start.failed
-      recording = { state: 'absent', reason: 'not-captured' }
     } else {
       const attemptConfig = start?.hookSetupVars !== undefined
         ? { ...config, hookSetupVars: start.hookSetupVars }
         : config
-      ;({ result: attemptResult, recording } =
-        await runMemberAttempt(member, attemptConfig, toolSchemaDigest, rerunContext))
+      attemptResult = await runMemberAttempt(member, attemptConfig, toolSchemaDigest, rerunContext)
     }
     const passedAttempt = attemptResult.status === 'passed'
     const result = passedAttempt && config.afterPass
@@ -1186,10 +1248,6 @@ export async function runMemberTest(
       members: [{ result, outcome, quarantined: false }],
     })
     const willRetry = mayRetry()
-    // Each attempt's video is judged on that attempt alone. A healed test's status is passed, so
-    // on-failure reads the derived outcome.
-    const entry = settleMemberRecording(recording, config,
-      config.video === 'on-failure' && outcome === 'passed')
     if (config.endAttempt) {
       try {
         await config.endAttempt(attempt, result)
@@ -1199,7 +1257,7 @@ export async function runMemberTest(
     // Asked again: a cancel that landed while the attempt's end ran starts no other attempt.
     if (!willRetry || !mayRetry()) {
       return {
-        ...result, recording: entry, duration: performance.now() - startTime, retryCount: attempt,
+        ...result, duration: performance.now() - startTime, retryCount: attempt,
         ...(earlierAttempts.length > 0
           ? { earlierAttempts, lastAttemptDuration: result.duration }
           : {}),
@@ -1209,7 +1267,7 @@ export async function runMemberTest(
     // Detached, so a later attempt cannot change what this one kept.
     const { earlierAttempts: _earlier, ...ended } = result
     const kept: EarlierAttempt = {
-      attempt, outcome, result: structuredClone({ ...ended, recording: entry }),
+      attempt, outcome, result: structuredClone(ended),
     }
     earlierAttempts.push(kept)
     config.keepEarlierAttempt?.(kept)
@@ -1218,7 +1276,6 @@ export async function runMemberTest(
     previous = {
       outcome,
       durationMs: result.duration,
-      recording: entry,
       ...(result.infrastructure !== undefined ? { infrastructure: result.infrastructure } : {}),
     }
   }

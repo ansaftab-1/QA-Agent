@@ -56,7 +56,7 @@ import type {
 import { wrapAppObservedData } from '@vostride/agent-qa-safety'
 import type { Action } from '@vostride/agent-qa-schema'
 import type { ActionResult } from '@vostride/agent-qa-ctrl'
-import type { StepResult, StepTrace, SubActionTrace, TokenUsage } from '../result.js'
+import { toBusStepStatus, type StepResult, type StepTrace, type SubActionTrace, type TokenUsage } from '../result.js'
 import { stampCaptureMode, type CaptureStamp } from '@vostride/agent-qa-ctrl'
 import { normalizePointerActionForStep } from '../tools/pointer-action-normalization.js'
 import { defaultRegistry } from '@vostride/agent-qa-ctrl'
@@ -634,7 +634,7 @@ async function runStep(
     // Every terminal path runs `finish()`, so the step's event fires here exactly once.
     const durationMs = performance.now() - startTime
     // `tokenUsage()` is the one producer of this step's usage, shared with the legacy trace.
-    ports.events?.stepFinalized(evidence, { status, durationMs, error, tokenUsage: tokenUsage() })
+    ports.events?.stepFinalized(evidence, { status: toBusStepStatus(status), durationMs, error, tokenUsage: tokenUsage() })
     // Exactly `projectLegacyTrace(result.evidence)`; the loop never mutates it after projection.
     const subActions = projectLegacyTrace(evidence)
     const trace = buildStepTrace(subActions, status === 'passed' ? 'success' : 'failure', error, tokenUsage())
@@ -3138,13 +3138,6 @@ function buildAnnotation(action: Action, execResult: ActionResult, viewport: Vie
   if (!ANNOTATABLE.has(action.type)) return undefined
   const annotation = collapseAnnotation(action, execResult, viewport)
   if (failed && execResult.boundingBox) annotation.failureHighlight = execResult.boundingBox
-  const measuredGeometry = action.type === 'drag' || action.type === 'swipe'
-    ? !!execResult.startCoordinates && !!execResult.endCoordinates
-    : action.type === 'scroll' ? !!execResult.coordinates || !!execResult.boundingBox : !!execResult.coordinates
-  if (measuredGeometry && validRecordingAnnotation(execResult.recordingAnnotation, viewport)) {
-    annotation.recording = execResult.recordingAnnotation
-    if (!validRecordedAnnotation(annotation)) delete annotation.recording
-  }
   return annotation
 }
 

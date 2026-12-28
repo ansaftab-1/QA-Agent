@@ -14,7 +14,6 @@ import type {
   OperationCaptureSupport,
   PlatformAdapter,
   PlatformConfig,
-  RecordingCapability,
   RemoteBrowserConfig,
   RemoteLease,
   RemoteLeaseEnded,
@@ -91,7 +90,6 @@ import {
   scrubRemoteEndpoint,
   withinConnectTimeout,
 } from './remote-connection.js'
-import { createScreencastRecording, type ScreencastRecording } from './recording.js'
 import { isHeadlessLaunch, OperationCapture } from './operation-capture.js'
 import type { PluginConnect, RemoteDisconnectKind } from './remote-connection.js'
 import type { CapturedOperations } from './operation-capture.js'
@@ -405,9 +403,6 @@ export class WebPlatformAdapter implements PlatformAdapter<'web'> {
   private browserName: 'chromium' | 'firefox' | 'webkit' = 'chromium'
   private screencast: CDPSession | null = null
   private screencastCapability: LiveStreamCapability | null = null
-  private recordingCapability: ScreencastRecording | undefined
-  private recordingPageRevision = 0
-  private recordingConfig: PlatformConfig['recording']
   private screencastFrameSeq = 0
   private screencastAckTokens = new Map<number, number>()
   private screencastOnFrame: ((frame: LiveFrame) => void) | null = null
@@ -423,7 +418,6 @@ export class WebPlatformAdapter implements PlatformAdapter<'web'> {
 
   async setup(config: PlatformConfig): Promise<void> {
     this.setupConfig = config
-    this.recordingConfig = config.recording
     await this.openBrowser()
     const remote = this.remote
     if (remote === undefined) return this.openSession()
@@ -956,7 +950,6 @@ export class WebPlatformAdapter implements PlatformAdapter<'web'> {
   // Every page switch goes through here so a running screencast re-binds on its chain.
   private setActivePage(page: Page): void {
     this.page = page
-    this.recordingPageRevision++
     if (this.screencastOnFrame !== null) {
       void this.onScreencastChain(() => this.rebindScreencast())
     }
@@ -1102,15 +1095,6 @@ export class WebPlatformAdapter implements PlatformAdapter<'web'> {
     }
   }
 
-  get recording(): RecordingCapability | undefined {
-    if (!this.page || !this.context || !this.recordingConfig) return undefined
-    return this.recordingCapability ??= createScreencastRecording(
-      () => this.page,
-      this.recordingConfig,
-      () => this.recordingPageRevision,
-    )
-  }
-
   async cleanup(): Promise<void> {
     this.unregisterRelease?.()
     this.unregisterRelease = undefined
@@ -1178,7 +1162,6 @@ export class WebPlatformAdapter implements PlatformAdapter<'web'> {
     const ownsContext = this.ownsContext
     const borrowedPages = this.borrowedPages
     await this.releaseContextState(context)
-    this.recordingConfig = undefined
     // A remote browser is not ours: close only our pages and context; the caller disconnects.
     if (remote !== undefined && context) {
       if (ownsContext) {
@@ -1196,8 +1179,6 @@ export class WebPlatformAdapter implements PlatformAdapter<'web'> {
   // arm and the page logs, and starts the session refs' next attempt, so every ref issued before is
   // of an earlier one. Each step is best-effort.
   private async releaseContextState(context: BrowserContext | null): Promise<void> {
-    try { await this.recordingCapability?.stop() } catch { /* best-effort */ }
-    this.recordingCapability = undefined
     // Clear the consumer first so a queued re-bind no-ops; stop the screencast while CDP is up.
     this.screencastOnFrame = null
     await this.stopWithdrawnSnapshot()
@@ -1625,14 +1606,12 @@ export class WebPlatformAdapter implements PlatformAdapter<'web'> {
     // The deadline is set once, when the action starts; a step with nothing left gets no call.
     const budget = createActionBudget(options, ACTION_TIMEOUT_MS)
     if (budget.read() === undefined) {
-      this.recordingCapability?.endAction()
       return budgetSpentResult(action.type, false)
     }
     const capture = this.operationCapture
     await capture?.arm(action, options, this.page)
     const result = await this.executeWithErrorResult(action, budget, options)
     // The download-start grace and clipboard read-back follow the action, outside its interval.
-    this.recordingCapability?.endAction()
     let captured: CapturedOperations | undefined
     try {
       captured = await capture?.collect()

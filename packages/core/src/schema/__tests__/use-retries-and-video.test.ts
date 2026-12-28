@@ -48,41 +48,6 @@ describe('use.retries in a test or suite use block', () => {
   })
 })
 
-describe('use.video in a test or suite use block', () => {
-  it('lists the three video modes in order, with always as the default', () => {
-    expect(VIDEO_MODES).toEqual(['always', 'on-failure', 'never'])
-    expect(DEFAULT_VIDEO_MODE).toBe('always')
-  })
-
-  it.each(VIDEO_MODES)('parses %s in a test definition and in a suite definition', (video) => {
-    const test = TestDefinitionSchema.parse({
-      'test-id': generateTestId(),
-      name: 'Checkout',
-      target: 'shop',
-      use: { video },
-      steps: ['Open the cart'],
-    })
-    expect(test.use?.video).toBe(video)
-
-    const suite = SuiteDefinitionSchema.parse({
-      'suite-id': generateSuiteId(),
-      name: 'Shop',
-      target: 'shop',
-      tests: [{ test: 'checkout.yaml', id: generateTestId() }],
-      use: { video },
-    })
-    expect(suite.use?.video).toBe(video)
-  })
-
-  it.each(['on', 'off', true, false, 'sometimes'])('refuses %s as the video mode', (video) => {
-    expect(UseOverrideSchema.safeParse({ video }).success).toBe(false)
-  })
-
-  it('adds no video mode when none is written', () => {
-    expect(Object.hasOwn(UseOverrideSchema.parse({}), 'video')).toBe(false)
-  })
-})
-
 describe('use.retries in the project config', () => {
   const validBase = {
     workspace: {
@@ -114,33 +79,5 @@ describe('use.retries in the project config', () => {
     expect(parsed.error?.issues.map((issue) => [issue.path.join('.'), issue.message])).toEqual([
       ['use.retries', RETRIES_MESSAGE],
     ])
-  })
-})
-
-describe('use.video in the project config', () => {
-  const validBase = {
-    workspace: {
-      testMatch: ['tests/**/*.yaml'],
-      suiteMatch: ['suites/**/*.suite.yaml'],
-      hooksFile: 'hooks.yaml',
-      envFile: '.env',
-      secretsFile: '.env.secrets.local',
-    },
-    use: { mobile: { appState: 'preserve' } },
-  }
-
-  it.each(VIDEO_MODES)('accepts %s in the project use block and keeps it', (video) => {
-    expect(UseSchema.parse({ video }).video).toBe(video)
-    expect(
-      AgentQaConfigSchema.parse({ ...validBase, use: { ...validBase.use, video } }).use?.video,
-    ).toBe(video)
-  })
-
-  it.each(['on', 'off', true, false])('refuses %s as the project video mode', (video) => {
-    expect(UseSchema.safeParse({ video }).success).toBe(false)
-  })
-
-  it('adds no video mode to the project use block when none is written', () => {
-    expect(Object.hasOwn(UseSchema.parse({}), 'video')).toBe(false)
   })
 })

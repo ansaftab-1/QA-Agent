@@ -14,18 +14,26 @@ export function deriveMemberOutcome(result: TestResult): MemberTestOutcome {
       return 'skipped'
     case 'cancelled':
       return 'cancelled'
+    case 'timeout':
+      return 'timeout'
+    case 'blocked':
+    case 'untested':
+      return 'failed'
     case 'passed':
       return result.steps.some((s) => s.evidence?.selfHeal !== undefined) ? 'healed' : 'passed'
     case 'failed':
-      return result.steps.some((s) => s.status === 'failed' && s.error !== undefined && isTestTimeoutMessage(s.error))
+      return result.steps.some(
+        (s) => (s.status === 'failed' || s.status === 'timeout') && s.error !== undefined && isTestTimeoutMessage(s.error),
+      )
         ? 'timeout'
         : 'failed'
   }
 }
 
-// Order: run cancel, failure, member cancel, healed, passed; step 2 skips quarantined failures.
+// Order: run cancel, failure, run timeout, member cancel, healed, passed; step 2 skips quarantined failures.
 export function deriveAggregateVerdict(input: {
   runCancelled: boolean
+  runTimedOut?: boolean
   outcomes: readonly MemberTestOutcome[]
   quarantined?: readonly boolean[]
 }): RunStatus {
@@ -38,6 +46,7 @@ export function deriveAggregateVerdict(input: {
   ) {
     return 'failed'
   }
+  if (input.runTimedOut) return 'timeout'
   if (input.outcomes.some((o) => o === 'cancelled')) return 'cancelled'
   if (input.outcomes.some((o) => o === 'healed')) return 'healed'
   return 'passed'

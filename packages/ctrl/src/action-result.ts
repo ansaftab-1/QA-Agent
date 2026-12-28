@@ -1,7 +1,4 @@
-import type { RecordingAnnotationWitness } from '@vostride/agent-qa-schema'
-
 export interface ActionResult {
-  recordingAnnotation?: RecordingAnnotationWitness
   success: boolean
   error?: string
   screenshot?: Buffer

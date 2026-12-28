@@ -33,6 +33,11 @@ import type {
 import { POST_VERDICT_STEP_BUDGET_MS } from './ports.js'
 import type { RunMemberDescriptor } from './ports.js'
 import type { EarlierAttempt, TestResult } from '../result.js'
+import {
+  CHECKPOINT_SCHEMA_VERSION,
+  prepareResumePlan,
+  type RunCheckpoint,
+} from '../comprehensive/checkpoint.js'
 import { redactSecretValue } from '@vostride/agent-qa-ctrl'
 
 // Re-export the port contracts that `run-shell.test.ts` imports through `../shell.js`.
@@ -249,10 +254,70 @@ export function startRun(config: RunConfig): RunSession {
 
   let status: 'running' | RunStatus = 'running'
   let runCancelled = false
+  let runTimedOut = false
   const runController = new AbortController()
+  const runTimeoutMs =
+    typeof config.runTimeoutMs === 'number' && Number.isFinite(config.runTimeoutMs) && config.runTimeoutMs > 0
+      ? config.runTimeoutMs
+      : undefined
+  const runTimeoutTimer =
+    runTimeoutMs !== undefined
+      ? (() => {
+          const id = globalThis.setTimeout(() => {
+            if (!runController.signal.aborted) {
+              runTimedOut = true
+              runController.abort(new Error(`Run timed out after ${runTimeoutMs}ms`))
+            }
+          }, runTimeoutMs)
+          return { cancel: () => globalThis.clearTimeout(id) }
+        })()
+      : undefined
 
   const done: Promise<RunCompletion> = (async (): Promise<RunCompletion> => {
     const memberCount = config.members.length
+    const resumePlan = config.resumeFromCheckpoint
+      ? prepareResumePlan(config.resumeFromCheckpoint, config.members)
+      : undefined
+    const skippedDuplicateSet = new Set(resumePlan?.skippedDuplicateTests ?? [])
+    const checkpointCompleted = new Set<string>(config.resumeFromCheckpoint?.completedTests ?? [])
+    const checkpointFailed = new Set<string>(config.resumeFromCheckpoint?.failedTests ?? [])
+    const checkpointBlocked = new Set<string>(config.resumeFromCheckpoint?.blockedTests ?? [])
+    const checkpointPending = new Set<string>(
+      config.members
+        .map((m) => m.testId)
+        .filter((id) => !checkpointCompleted.has(id) && !checkpointFailed.has(id) && !checkpointBlocked.has(id)),
+    )
+    const saveCheckpoint = (currentTest?: string) => {
+      if (!config.checkpointStore) return
+      const doneCount = checkpointCompleted.size + checkpointFailed.size + checkpointBlocked.size
+      const checkpoint: RunCheckpoint = {
+        schemaVersion: CHECKPOINT_SCHEMA_VERSION,
+        runId: config.runId,
+        startedAt,
+        updatedAt: timer?.now() ?? Date.now(),
+        completedTests: [...checkpointCompleted],
+        pendingTests: [...checkpointPending],
+        failedTests: [...checkpointFailed],
+        blockedTests: [...checkpointBlocked],
+        completedStepKeys: [...(config.resumeFromCheckpoint?.completedStepKeys ?? [])],
+        ...(currentTest ? { currentTest } : {}),
+        discoveredIssues: [...(config.collectedIssues ?? config.resumeFromCheckpoint?.discoveredIssues ?? [])],
+        recoveryHistory: [...(config.recoveryHistory ?? config.resumeFromCheckpoint?.recoveryHistory ?? [])],
+        progress: {
+          totalTests: memberCount,
+          completedCount: doneCount,
+          percent: memberCount === 0 ? 100 : Math.round((doneCount / memberCount) * 100),
+        },
+        ...(config.coverageReport ?? config.resumeFromCheckpoint?.coverage
+          ? { coverage: config.coverageReport ?? config.resumeFromCheckpoint?.coverage }
+          : {}),
+        ...(runTimeoutMs !== undefined
+          ? { remainingBudgetMs: Math.max(0, runTimeoutMs - ((timer?.now() ?? Date.now()) - startedAt)) }
+          : {}),
+      }
+      config.checkpointStore.save(checkpoint)
+      config.onCheckpointUpdated?.(checkpoint)
+    }
     // The aggregate rule reads slots by position, so completion-order appends would misattribute.
     const outcomeSlots: (PerTestOutcome | undefined)[] = new Array<PerTestOutcome | undefined>(
       memberCount,
@@ -325,11 +390,20 @@ export function startRun(config: RunConfig): RunSession {
         return { outcome: 'skipped', quarantined }
       }
 
+      // Resume checkpoint: skip already-finished members so they are never re-executed.
+      if (skippedDuplicateSet.has(member.testId)) {
+        return publishSkipped()
+      }
+
       // Run cancelled: skip the rest without the executor, published like the fail-fast skip.
       if (runController.signal.aborted) return publishSkipped()
 
-      // A poisoned same-group predecessor skips this member; the executor is never invoked.
-      if (member.failFastGroup !== undefined && poisonedGroups.has(member.failFastGroup)) {
+      // A poisoned same-group predecessor skips this member unless continueOnFailure is enabled.
+      if (
+        !config.continueOnFailure &&
+        member.failFastGroup !== undefined &&
+        poisonedGroups.has(member.failFastGroup)
+      ) {
         return publishSkipped()
       }
 
@@ -485,8 +559,9 @@ export function startRun(config: RunConfig): RunSession {
       liveStreams.register(testIndex, undefined)
 
       const outcome = deriveMemberOutcome(result)
-      // A quarantined failure must not poison its group, or skipped siblings hide real failures.
+      // A quarantined failure must not poison its group, and continueOnFailure never poisons groups.
       if (
+        !config.continueOnFailure &&
         (outcome === 'failed' || outcome === 'timeout') &&
         member.failFastGroup !== undefined &&
         !quarantined &&
@@ -522,6 +597,15 @@ export function startRun(config: RunConfig): RunSession {
       outcomeSlots[i] = perTest
       memberOutcomeSlots[i] = outcome
       memberQuarantinedSlots[i] = quarantined
+      checkpointPending.delete(member.testId)
+      if (outcome === 'passed' || outcome === 'healed') {
+        checkpointCompleted.add(member.testId)
+      } else if (result.status === 'blocked') {
+        checkpointBlocked.add(member.testId)
+      } else if (outcome === 'failed' || outcome === 'timeout') {
+        checkpointFailed.add(member.testId)
+      }
+      saveCheckpoint(member.testId)
       // Enrich testFinished from the TestResult; the projection masks failureSummary.
       bus.publish(
         'testFinished',
@@ -659,6 +743,7 @@ export function startRun(config: RunConfig): RunSession {
     if (memberCount > 0) {
       await Promise.all(Array.from({ length: workerCount }, () => worker()))
     }
+    runTimeoutTimer?.cancel()
 
     // A hole warns and is dropped from every slot array together, keeping positions aligned.
     const outcomes: PerTestOutcome[] = []
@@ -682,6 +767,7 @@ export function startRun(config: RunConfig): RunSession {
     // ---- Terminal sequence: one owner ----
     const verdict = deriveAggregateVerdict({
       runCancelled,
+      runTimedOut,
       outcomes: memberOutcomes,
       quarantined: memberQuarantined,
     })

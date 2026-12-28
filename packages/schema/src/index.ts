@@ -362,7 +362,12 @@ export type {
   RunNotificationViewStatus,
   RunsDigestInput,
 } from './notification/index'
-export type { RunStatus, ExecutionContext, RunId } from './run/index'
+export type { RunStatus, ExecutionContext, ExecutionLifecycleStatus, RunId } from './run/index'
+export {
+  EXECUTION_LIFECYCLE_STATUSES,
+  mapExecutionStatusToRunStatus,
+  mapExecutionStatusToMemberOutcome,
+} from './run/index'
 export { INFRASTRUCTURE_CAUSES, InfrastructureOutcomeSchema } from './run/index'
 export type { InfrastructureCause, InfrastructureOutcome } from './run/index'
 export {

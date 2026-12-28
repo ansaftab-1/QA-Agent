@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Action, PlatformAdapter, RecordingCapability } from '@vostride/agent-qa-ctrl/adapter'
+import type { Action, PlatformAdapter } from '@vostride/agent-qa-ctrl/adapter'
 import { SecretRedactor, SecretStore } from '@vostride/agent-qa-ctrl'
 import { executeStep } from '../index.js'
 import type { WorkingMemoryPort } from '../ports.js'
@@ -16,14 +16,13 @@ import {
 const API_KEY = 'sk-live-4f3e2d1c'
 const MASKED_KEY = '[secret:API_KEY]'
 
-function recordingAdapter(recording?: RecordingCapability): {
+function recordingAdapter(): {
   adapter: PlatformAdapter
   executed: Action[]
 } {
   const executed: Action[] = []
   const adapter: PlatformAdapter = {
     ...makeAdapter(),
-    ...(recording !== undefined ? { recording } : {}),
     async execute(action: Action) {
       executed.push(action)
       return { success: true, coordinates: { x: 40, y: 50 } }
@@ -32,21 +31,14 @@ function recordingAdapter(recording?: RecordingCapability): {
   return { adapter, executed }
 }
 
-function recordingWith(
-  beginAnnotation: RecordingCapability['beginAnnotation'],
-): RecordingCapability {
-  return { start: async () => ({}), stop: async () => undefined, beginAnnotation }
-}
-
 function run(
   action: Record<string, unknown> & { type: string },
   options: {
     stepComplete?: boolean
-    recording?: RecordingCapability
     ports?: Partial<LoopTestPorts>
   } = {},
 ) {
-  const { adapter, executed } = recordingAdapter(options.recording)
+  const { adapter, executed } = recordingAdapter()
   const secretStore = new SecretStore({ API_KEY })
   const pending = executeStep(
     'Do the one thing',
@@ -97,36 +89,6 @@ describe('a collaborator that throws inside the send becomes a failed action', (
       error: `no file under ${MASKED_KEY}`,
     })
     expect(executed).toEqual([])
-  })
-})
-
-describe('an annotation callback that throws does not stop the action', () => {
-  it('a begin that throws still executes the action and records no interval', async () => {
-    const { pending, executed } = run(
-      { type: 'click', ref: 'e2' },
-      { stepComplete: true, recording: recordingWith(thrower('recorder is gone')) },
-    )
-    const result = await pending
-
-    expect(executed).toEqual([{ type: 'click', ref: 'e2' }])
-    expect(result.status).toBe('passed')
-    const recorded = result.evidence?.subActions[0]?.result
-    expect(recorded?.success).toBe(true)
-    expect(recorded?.annotation?.recording).toBeUndefined()
-  })
-
-  it('a finish that throws keeps the adapter result and records no interval', async () => {
-    const { pending, executed } = run(
-      { type: 'click', ref: 'e2' },
-      { stepComplete: true, recording: recordingWith(() => thrower('scene changed')) },
-    )
-    const result = await pending
-
-    expect(executed).toEqual([{ type: 'click', ref: 'e2' }])
-    expect(result.status).toBe('passed')
-    const recorded = result.evidence?.subActions[0]?.result
-    expect(recorded?.success).toBe(true)
-    expect(recorded?.annotation?.recording).toBeUndefined()
   })
 })
 

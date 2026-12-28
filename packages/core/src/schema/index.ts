@@ -70,3 +70,12 @@ export { resolveKnowledgeRoot } from './resolve-knowledge-root.js'
 export { SuiteDefinitionSchema, SuiteTestEntrySchema } from './suite-schema.js'
 
 export { HookDefinitionSchema, HooksFileSchema } from '../hooks/schema.js'
+
+export {
+  COMPREHENSIVE_DEFAULTS,
+  ComprehensiveConfigObjectSchema,
+  ComprehensiveConfigSchema,
+  resolveComprehensiveConfig,
+  type ComprehensiveConfigInput,
+  type ResolvedComprehensiveConfig,
+} from './comprehensive.js'

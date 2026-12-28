@@ -22,8 +22,13 @@ export type {
   RunArtifactTestSourceSnapshot,
   RunArtifactTestsSourceSnapshot,
 } from './run-artifact'
-export type { RunStatus, ExecutionContext } from './run-status'
-export { EXECUTION_CONTEXT_VALUES } from './run-status'
+export type { RunStatus, ExecutionContext, ExecutionLifecycleStatus } from './run-status'
+export {
+  EXECUTION_CONTEXT_VALUES,
+  EXECUTION_LIFECYCLE_STATUSES,
+  mapExecutionStatusToRunStatus,
+  mapExecutionStatusToMemberOutcome,
+} from './run-status'
 export type { MemberTestOutcome } from './member-outcome'
 export { INFRASTRUCTURE_CAUSES, InfrastructureOutcomeSchema } from './infrastructure-outcome'
 export type { InfrastructureCause, InfrastructureOutcome } from './infrastructure-outcome'

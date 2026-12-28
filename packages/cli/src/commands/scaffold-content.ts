@@ -256,7 +256,6 @@ export function buildScaffoldConfig(
       logCapture: { console: true, network: true },
       parallel: false,
       retries: 0,
-      video: 'always',
       ...(facts.llmEntries.length === 0
         ? {}
         : { llm: facts.selectedLlm ?? (facts.llmEntries[0]?.name as string | undefined) ?? 'default' }),

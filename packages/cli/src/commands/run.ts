@@ -31,9 +31,7 @@ import {
   DEFAULT_NAVIGATION_TIMEOUT_MS,
   maskPayloadStrings,
   resolvePlannerLimits,
-  VIDEO_MODES,
   type PlannerLimitsRecord,
-  type VideoMode,
 } from '@vostride/agent-qa-schema'
 import { memberPlannerConfig, plannerLimitsInfoLines, plannerLimitsRecord, type MemberPlannerConfig, type MemberPlannerLimits } from '../run-planner-limits.js'
 import type {
@@ -139,7 +137,6 @@ import type { AnalyticsRemotePlugin } from '@vostride/agent-qa-analytics'
 import { createShutdownController } from './shutdown-controller.js'
 import { rememberPluginRemoteRefusals, webRefusalMemory } from './plugin-remote-refusals.js'
 import { buildDirectRunMembers } from './direct-run-members.js'
-import { resolveRecordingStagingDir } from './recording-setting.js'
 import { resolveMemberRunSettings } from './member-run-settings.js'
 import { resolveIsCI } from '../ci-env.js'
 import { showUpdateNoticeBeforeExit, type UpdateNotice } from '../update-notice-gate.js'
@@ -921,8 +918,6 @@ export interface RunOptions {
   screenshotMode?: string
   reporter?: string[]
   record?: boolean
-  /** `--video <mode>`, the last layer of every member's `use.video` merge. */
-  video?: VideoMode
   configDebug?: boolean
   test?: boolean
   suite?: boolean
@@ -3232,7 +3227,7 @@ export async function produceSuiteRunMembers(
   const effectiveLogLevel = input.effectiveLogLevel
   const runId = input.runId
   const opts: RunOptions = input.opts ?? ({} as RunOptions)
-  const memberFlags: Record<string, unknown> = opts.video === undefined ? {} : { video: opts.video }
+  const memberFlags: Record<string, unknown> = {}
   const variableContext = input.variableContext
   const suiteRunSecretRedactor = variableContext?.secretRedactor
   if (suiteRunSecretRedactor === undefined) {
@@ -3653,18 +3648,6 @@ export async function produceSuiteRunMembers(
       }) === 'info'
     if (opts.headless !== undefined && platformConfig.browser) {
       platformConfig.browser.headless = opts.headless
-    }
-
-    // The adapter records only when set up to, so it is set up when any member wants video.
-    const anyMemberWantsVideo = testEntries.some(({ test }) => resolveMemberRunSettings(
-      { project: config.use, suite: suite.use, test: test.use },
-      memberFlags,
-    ).video !== 'never')
-    if (anyMemberWantsVideo) {
-      platformConfig.recording = {
-        enabled: true,
-        videoDir: resolveRecordingStagingDir(configDir),
-      }
     }
 
     // Resolve LLM models
@@ -4201,7 +4184,9 @@ export async function produceSuiteRunMembers(
         testId: (test as any)['test-id'] ?? test.name,
         testIndex: globalIndex,
         name: test.name,
-        failFastGroup: prepared.suiteKey,
+        ...(memberSettings.comprehensive.enabled && memberSettings.comprehensive.continueOnFailure
+          ? {}
+          : { failFastGroup: prepared.suiteKey }),
         // Suite members share one adapter, so they declare the exclusive lane and never overlap.
         exclusiveLane: SUITE_LIFECYCLE_LANE,
         // Fields the shell rides onto `testStarted`; grouping is per suite, the rest per member.
@@ -4351,12 +4336,17 @@ export async function produceSuiteRunMembers(
           }), {
             // The shell runs the whole suite again, so a member is never retried on its own.
             retries: 0,
+            ...(memberSettings.comprehensive.enabled
+              ? {
+                  continueOnFailure: memberSettings.comprehensive.continueOnFailure,
+                  recordUntestedSteps: true,
+                }
+              : {}),
             // The attempt's store arrives seeded, so the runner applies only this member's hook values.
             ...(prepared.variableStore === undefined ? {} : { variableStore: prepared.variableStore }),
             // Set by the shell only for a member whose own latest run failed.
             ...(ctx.rerun === undefined ? {} : { rerun: ctx.rerun }),
             ...(prepared.freshStart === undefined ? {} : { rerunFreshStart: prepared.freshStart }),
-            video: memberSettings.video,
             modelProfiles: prepared.modelProfiles,
             onEvidenceContext: ctx.setEvidenceContext,
           })
@@ -4840,7 +4830,6 @@ export async function produceDirectRunMembers(
     const testFlagOverrides: Record<string, unknown> = {}
     if (opts.headless !== undefined) testFlagOverrides['browser'] = { headless: opts.headless }
     if (opts.browser) testFlagOverrides['browser'] = { ...(testFlagOverrides['browser'] as Record<string, unknown> ?? {}), name: opts.browser }
-    if (opts.video !== undefined) testFlagOverrides['video'] = opts.video
 
     const mergedUse = mergeUseBlocks(
       config.use as Record<string, unknown>,
@@ -5014,18 +5003,6 @@ export async function produceDirectRunMembers(
         if (opts.headless !== undefined) {
           if (platformConfig.browser) {
             platformConfig.browser.headless = opts.headless
-          }
-        }
-
-        // Wire recording config for this platform adapter
-        const anyTestWantsVideo = filtered.some(({ test: candidate }) => resolveMemberRunSettings(
-          { project: config.use, test: candidate.use },
-          testFlagOverrides,
-        ).video !== 'never')
-        if (anyTestWantsVideo) {
-          platformConfig.recording = {
-            enabled: true,
-            videoDir: resolveRecordingStagingDir(configDir),
           }
         }
 
@@ -5319,8 +5296,13 @@ export async function produceDirectRunMembers(
         filePath,
       }), {
         retries: memberSettings.retries,
+        ...(memberSettings.comprehensive.enabled
+          ? {
+              continueOnFailure: memberSettings.comprehensive.continueOnFailure,
+              recordUntestedSteps: true,
+            }
+          : {}),
         ...(freshStart === undefined ? {} : { rerunFreshStart: freshStart }),
-        video: memberSettings.video,
         modelProfiles: { planner: plannerDeclared, verifier: verifierDeclared },
         onEvidenceContext: ctx.setEvidenceContext,
         keepEarlierAttempt: ctx.keepEarlierAttempt,
@@ -5566,12 +5548,6 @@ export function createRunCommand(
     .option('--junit-output <path>', 'path for JUnit XML output')
     .option('--screenshot-mode <mode>', 'when to capture: failure (default) or every-step')
     .option('--reporter <names...>', 'select reporters (default: console)')
-    .addOption(
-      new Option(
-        '--video <mode>',
-        'keep session video: always, on-failure or never (config: use.video)',
-      ).choices([...VIDEO_MODES]),
-    )
     // Removed: declared so each is refused with its line.
     .addOption(new Option('--record').hideHelp())
     .addOption(new Option('--no-record').hideHelp())
@@ -5631,13 +5607,13 @@ export function createRunCommand(
       try {
         if (opts.record === true) {
           throw new CliRunInputError(
-            [stderrColors().red('--record was removed: use --video always.')],
+            [stderrColors().red('--record was removed.')],
             2,
           )
         }
         if (opts.record === false) {
           throw new CliRunInputError(
-            [stderrColors().red('--no-record was removed: use --video never.')],
+            [stderrColors().red('--no-record was removed.')],
             2,
           )
         }
