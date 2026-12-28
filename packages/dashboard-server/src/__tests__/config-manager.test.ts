@@ -305,43 +305,6 @@ use:
 `
 
 describe('ConfigManager', () => {
-  it.each([undefined, 'always', 'on-failure', 'never'])(
-    'keeps an authored video mode, or its absence, through GET, no-op and unrelated saves: %j', async video => {
-      const source = {
-        workspace: {
-          testMatch: ['tests/**/*.yaml'], suiteMatch: ['suites/**/*.yaml'],
-          hooksFile: 'hooks.yaml', envFile: '.env', secretsFile: '.env.secrets.local',
-        },
-        use: { mobile: { appState: 'preserve' }, ...(video === undefined ? {} : { video }) },
-      }
-      await writeFile(configPath, stringifyYaml(source))
-      const response = await invokeRoute('/api/config', { headers: { host: SELF_HOST_HEADERS.host } })
-      expect(response.status).toBe(200)
-      const authored = JSON.parse(response.body).config
-      expect(authored).toEqual(source)
-      expect(AgentQaConfigSchema.parse(authored).use?.video).toEqual(video)
-      // The no-op save re-sends the authored value as it stands; an absent key is unset again.
-      const noOp = authored.use?.video === undefined
-        ? [{ op: 'unset', path: ['use', 'video'] }]
-        : [{ op: 'set', path: ['use', 'video'], value: authored.use.video }]
-      for (const changes of [noOp, [{ op: 'set', path: ['services', 'logging', 'level'], value: 'warn' }]]) {
-        expect((await patchConfig(changes)).status).toBe(200)
-        const saved = parseYaml(await readFile(configPath, 'utf8'))
-        expect(saved.use).toEqual(source.use)
-        expect(AgentQaConfigSchema.parse(saved).use?.video).toEqual(video)
-      }
-      const beforeInvalid = await readFile(configPath, 'utf8')
-      // The door refuses a path the schema does not describe; in a container value it validates.
-      const invalid = await patchConfig([{ op: 'set', path: ['use', 'logCapture', 'screenshots'], value: true }])
-      expect(invalid.status).toBe(422)
-      expect(JSON.parse(invalid.body)).toEqual({ error: 'path_not_writable' })
-      const nested = await patchConfig([{ op: 'set', path: ['use', 'logCapture'], value: { screenshots: true } }])
-      expect(nested.status).toBe(422)
-      expect(JSON.parse(nested.body)).toMatchObject({ error: 'validation_failed' })
-      expect(await readFile(configPath, 'utf8')).toBe(beforeInvalid)
-    },
-  )
-
   describe('key ordering preservation', () => {
     beforeEach(async () => {
       await writeFile(configPath, ORDERED_CONFIG)

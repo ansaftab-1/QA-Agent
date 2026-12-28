@@ -101,6 +101,71 @@ export const UPGRADE_FROM_VERSION_2: string[] = [
   RUN_MEMBER_ATTEMPTS_TABLE,
 ]
 
+export const QA_BUGS_SCHEMA_SQL: string[] = [
+  `CREATE TABLE IF NOT EXISTS qa_bugs (
+    bug_id TEXT PRIMARY KEY,
+    signature TEXT NOT NULL,
+    run_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL,
+    app_name TEXT,
+    app_package TEXT,
+    app_version TEXT,
+    feature_name TEXT,
+    screen_name TEXT,
+    bug_category TEXT NOT NULL,
+    issue_classification TEXT NOT NULL,
+    severity TEXT NOT NULL CHECK(severity IN ('CRITICAL', 'HIGH', 'MEDIUM', 'LOW')),
+    priority TEXT NOT NULL CHECK(priority IN ('P0', 'P1', 'P2', 'P3')),
+    severity_reason TEXT NOT NULL,
+    preconditions_json TEXT NOT NULL DEFAULT '[]',
+    steps_to_reproduce_json TEXT NOT NULL DEFAULT '[]',
+    expected_result TEXT,
+    actual_result TEXT NOT NULL,
+    screenshot_before TEXT,
+    screenshot_after TEXT,
+    screen_recording TEXT,
+    android_logcat TEXT,
+    stack_trace TEXT,
+    device_model TEXT,
+    android_version TEXT,
+    timestamp TEXT NOT NULL,
+    reproduction_status TEXT NOT NULL,
+    occurrence_count INTEGER NOT NULL DEFAULT 1,
+    recovery_status TEXT NOT NULL,
+    supporting_evidence_json TEXT NOT NULL DEFAULT '[]',
+    recommended_action TEXT NOT NULL,
+    affected_test_ids_json TEXT NOT NULL DEFAULT '[]',
+    editable_notes TEXT,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS qa_bug_occurrences (
+    id TEXT PRIMARY KEY,
+    bug_id TEXT NOT NULL REFERENCES qa_bugs(bug_id) ON DELETE CASCADE,
+    run_id TEXT NOT NULL,
+    test_case_id TEXT NOT NULL,
+    timestamp TEXT NOT NULL,
+    screenshot_before TEXT,
+    screenshot_after TEXT,
+    android_logcat TEXT,
+    stack_trace TEXT,
+    evidence_json TEXT NOT NULL DEFAULT '{}'
+  )`,
+  `CREATE TABLE IF NOT EXISTS qa_reports (
+    report_id TEXT PRIMARY KEY,
+    run_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    verdict TEXT NOT NULL,
+    completion_status TEXT NOT NULL,
+    report_json TEXT NOT NULL
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_qa_bugs_signature ON qa_bugs(signature)',
+  'CREATE INDEX IF NOT EXISTS idx_qa_bugs_run_id ON qa_bugs(run_id)',
+  'CREATE INDEX IF NOT EXISTS idx_qa_bugs_severity ON qa_bugs(severity)',
+  'CREATE INDEX IF NOT EXISTS idx_qa_bug_occurrences_bug_id ON qa_bug_occurrences(bug_id)',
+  'CREATE INDEX IF NOT EXISTS idx_qa_reports_run_id ON qa_reports(run_id)',
+]
+
 export const MIGRATIONS: DashboardMigration[] = [
   {
     version: 3,
@@ -209,6 +274,7 @@ export const MIGRATIONS: DashboardMigration[] = [
       'CREATE INDEX IF NOT EXISTS idx_token_events_created ON token_events(created_at)',
       'CREATE INDEX IF NOT EXISTS idx_run_artifacts_kind ON run_artifacts(kind)',
       'CREATE INDEX IF NOT EXISTS idx_run_artifacts_finalized ON run_artifacts(finalized_at)',
+      ...QA_BUGS_SCHEMA_SQL,
     ],
   },
 ]

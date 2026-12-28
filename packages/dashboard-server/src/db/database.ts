@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import {
   MIGRATIONS,
+  QA_BUGS_SCHEMA_SQL,
   SCHEMA_VERSION,
   UPGRADE_FROM_VERSION_2,
   type DashboardMigration,
@@ -158,6 +159,7 @@ interface InsertExecutionLogInput {
 
 interface RunsFilter {
   statuses?: readonly string[]
+
   name?: string
   platform?: string
   from?: string
@@ -344,12 +346,12 @@ function mapRunStepRow(row: Record<string, unknown>): RunDetailStep {
   const tokenUsage = row.model_usage_json !== null && row.model_usage_json !== undefined
     ? extendedTokens?.success ? extendedTokens.data : undefined
     : totalTokens === undefined
-    ? undefined
-    : {
-      promptTokens: optionalInt(row.prompt_tokens) ?? 0,
-      completionTokens: optionalInt(row.completion_tokens) ?? 0,
-      totalTokens,
-    }
+      ? undefined
+      : {
+        promptTokens: optionalInt(row.prompt_tokens) ?? 0,
+        completionTokens: optionalInt(row.completion_tokens) ?? 0,
+        totalTokens,
+      }
   return {
     testIndex: row.test_index as number,
     stepIndex: row.step_index as number,
@@ -467,7 +469,7 @@ export function runSqliteMigrations(
     }, { immediate: true })
     const pause = new Int32Array(new SharedArrayBuffer(4))
     const started = Date.now()
-    for (;;) {
+    for (; ;) {
       try {
         return runAll()
       } catch (error) {
@@ -493,10 +495,10 @@ class UnsupportedUserVersionError extends Error {
     super(
       version > schemaVersion
         ? `SQLite database user_version ${version} is not compatible with schema version ${schemaVersion}. `
-          + 'Remove the dashboard database or use a compatible agent-qa version.'
+        + 'Remove the dashboard database or use a compatible agent-qa version.'
         : `SQLite database user_version ${version} predates schema version ${schemaVersion}, `
-          + 'and this build performs no migration for that version. '
-          + 'Remove the dashboard database or use a compatible agent-qa version.',
+        + 'and this build performs no migration for that version. '
+        + 'Remove the dashboard database or use a compatible agent-qa version.',
     )
     this.name = 'UnsupportedUserVersionError'
   }
@@ -547,7 +549,7 @@ export class RunsDatabaseVersionRefusedError extends Error {
     super(
       refusal.version < refusal.schemaVersion
         ? `${dbPath} was written by an older agent-qa (runs database version ${refusal.version}). `
-          + 'Delete it and run again; agent-qa creates a new one.'
+        + 'Delete it and run again; agent-qa creates a new one.'
         : `${dbPath}: ${refusal.message}`,
     )
     this.name = 'RunsDatabaseVersionRefusedError'
@@ -564,7 +566,7 @@ export class RunsDatabaseUpgradeFailedError extends Error {
     const reason = (cause instanceof Error ? cause.message : String(cause)).replace(/\.$/, '')
     super(
       `The dashboard database ${dbPath} could not be upgraded to version ${SCHEMA_VERSION}: ${reason}. `
-        + 'The file is unchanged. Fix the cause, such as a full disk, and run the command again.',
+      + 'The file is unchanged. Fix the cause, such as a full disk, and run the command again.',
       { cause },
     )
     this.name = 'RunsDatabaseUpgradeFailedError'
@@ -578,7 +580,7 @@ export class RunsDatabaseUpgradeBusyError extends Error {
   constructor(dbPath: string, cause: unknown) {
     super(
       `Another agent-qa process is upgrading the dashboard database at ${dbPath}. `
-        + 'Run the command again in a moment.',
+      + 'Run the command again in a moment.',
       { cause },
     )
     this.name = 'RunsDatabaseUpgradeBusyError'
@@ -607,6 +609,9 @@ export class DashboardDatabase {
       assertSupportedUserVersion(this.db, SCHEMA_VERSION, UPGRADE.fromVersion)
       enableWalMode(this.db)
       this.upgraded = this.runMigrations()
+      for (const sql of QA_BUGS_SCHEMA_SQL) {
+        this.db.exec(sql)
+      }
     } catch (error) {
       this.db.close()
       if (error instanceof UnsupportedUserVersionError) {
@@ -624,6 +629,11 @@ export class DashboardDatabase {
 
   private runMigrations(): boolean {
     return runSqliteMigrations(this.db, MIGRATIONS, SCHEMA_VERSION, UPGRADE)
+  }
+
+  /** Expose underlying SQLite adapter for modular QA bug/report stores. */
+  getSqliteDatabase(): DashboardSqliteDatabase {
+    return this.db
   }
 
   insertRun(run: {
