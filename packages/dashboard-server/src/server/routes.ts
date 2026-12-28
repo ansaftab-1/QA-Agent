@@ -31,6 +31,7 @@ import {
   resolveLivePlannerLimits,
 } from '../live-editor/live-session.js'
 import { refuseCrossSiteRequest } from './cross-site.js'
+import { refreshAuthStoreIfNeeded, startBackgroundAuthRefresh, type OAuthStoreEntry } from './auth-refresh.js'
 import { tryParseRequestUrl } from './request-url.js'
 import type { AgentHost } from '../chat/host.js'
 import {
@@ -75,6 +76,7 @@ import {
 } from '../run-service/run-detail-routes.js'
 // The failure view's read; its arm sits above the `/api/runs/:id` catch-all.
 import { serveRunAnalysisRead } from '../run-service/run-analysis-routes.js'
+import { handleQaReportRoutes } from '../reports/report-routes.js'
 // The Knowledge panel's read; its arm sits above the `/api/runs/:id` catch-all.
 import { readRunKnowledge, serveRunKnowledgeRead } from '../run-service/run-knowledge-routes.js'
 import { registerRunMarkRoute } from '../run-service/run-mark-routes.js'
@@ -1972,6 +1974,10 @@ export function createRouter(dbOrDeps: DashboardDatabase | RouterDeps): (req: In
   const withCredentialLock = createCredentialLock()
   const connectsInFlight = createConnectInFlight()
   const undoStore = createUndoStore({ retentionMs: UNDO_RETENTION_MS })
+  startBackgroundAuthRefresh({
+    readStore: () => readAuth() as Promise<Record<string, OAuthStoreEntry | undefined>>,
+    writeEntry: (key, entry) => writeDashboardAuth(key, entry as unknown as DashboardAuthCredential),
+  })
 
   return (req: IncomingMessage, res: ServerResponse) => {
     // The listener's own guarded parse. This router is also mounted directly on its own server,
@@ -2344,6 +2350,15 @@ export function createRouter(dbOrDeps: DashboardDatabase | RouterDeps): (req: In
           json(res, { error: 'live_url_mint_failed' }, 500)
         },
       )
+      return
+    }
+
+    if (path.startsWith('/api/qa/')) {
+      void handleQaReportRoutes(req, res, path, url.searchParams, db).then((handled) => {
+        if (!handled && !res.writableEnded) {
+          json(res, { error: 'not_found' }, 404)
+        }
+      })
       return
     }
 
@@ -3606,7 +3621,10 @@ export function createRouter(dbOrDeps: DashboardDatabase | RouterDeps): (req: In
             expires: number | null
             source: string
           }> = []
-          const store = await readAuth() as Record<string, DashboardAuthCredential>
+          const store = (await refreshAuthStoreIfNeeded({
+            readStore: () => readAuth() as Promise<Record<string, OAuthStoreEntry | undefined>>,
+            writeEntry: (key, entry) => writeDashboardAuth(key, entry as unknown as DashboardAuthCredential),
+          })) as Record<string, DashboardAuthCredential>
           for (const [key, cred] of Object.entries(store)) {
             if (cred) {
               let provider = cred.provider ?? key

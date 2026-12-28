@@ -3,6 +3,41 @@ export * from './reporter/index.js'
 export * from './server/index.js'
 export * from './config/index.js'
 export {
+  CentralizedBugManager,
+  classifySeverityAndPriority,
+  computeBugSignature,
+  type BugFilter,
+  type BugOccurrenceRecord,
+  type BugPriority,
+  type BugRecord,
+  type BugSeverity,
+  type BugUpdateInput,
+  type RecordBugInput,
+} from './bugs/bug-manager.js'
+export {
+  QaReportStore,
+  generateFinalQaReport,
+  type FinalQaReport,
+  type FinalQaReportInput,
+  type ReportTestCaseEntry,
+} from './reports/qa-report-generator.js'
+export {
+  exportReportHtml,
+  exportReportJson,
+  exportReportPdf,
+  exportReportToFormat,
+  exportReportXlsx,
+  type ReportExportFormat,
+} from './reports/exporters.js'
+export { handleQaReportRoutes } from './reports/report-routes.js'
+export {
+  LiveQaController,
+  RECOMMENDED_COMPREHENSIVE_QA_SETTINGS,
+  validateComprehensiveQaSettings,
+  type ComprehensiveQaSettings,
+  type LiveQaStatusSnapshot,
+} from './reports/live-qa-controller.js'
+export {
   InProcessExecutionBackend,
   createInProcessExecutionBackend,
   type InProcessExecutionBackendOptions,
