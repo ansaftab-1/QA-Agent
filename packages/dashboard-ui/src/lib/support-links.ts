@@ -1,5 +1,3 @@
-export const GITHUB_ISSUE_URL = 'https://github.com/vostride/agent-qa/issues/new'
-export const GITHUB_REPOSITORY_URL = 'https://github.com/vostride/agent-qa'
 export const SUPPORT_EMAIL = 'support@vostride.com'
 export const SUPPORT_FEEDBACK_SUBJECT = 'agent-qa feedback'
 

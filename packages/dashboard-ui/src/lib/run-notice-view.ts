@@ -22,7 +22,6 @@ export function isPreMilestoneRun(detail: RunDetailProjection): boolean {
       && unavailable(step.evidence?.network) && unavailable(step.evidence?.console)
       && unavailable(step.evidence?.a11y))
     && detail.subActions.every(subAction => unavailable(subAction.ariaEvidence))
-    && detail.members.every(member => unavailable(member.recording))
 }
 
 export function attemptsNotKeptDismissKey(runId: string): string {

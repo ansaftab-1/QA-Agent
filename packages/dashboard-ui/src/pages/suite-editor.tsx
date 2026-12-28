@@ -38,6 +38,8 @@ import { buildLiveSessionConfig, readDraftAuthStateName } from "@/lib/live-sessi
 import { logLiveDebug } from "@/lib/live-debug"
 import type { Selection } from "@/lib/selection"
 import { useVariableSuggestions } from "@/hooks/use-variable-suggestions"
+import { useWorkspaceFilePath } from "@/hooks/use-workspace-file-path"
+import { WorkspaceFilePathField } from "@/components/workspace-file-path-field"
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts"
 import { usePageTitle } from "@/hooks/use-page-title"
 import {
@@ -107,7 +109,6 @@ export default function SuiteEditorPage() {
 
   const [content, setContent] = useState(isCreateMode ? DEFAULT_TEMPLATE : "")
   const [savedContent, setSavedContent] = useState("")
-  const [filename, setFilename] = useState("")
   const [isLoading, setIsLoading] = useState(!isCreateMode)
   const [notFound, setNotFound] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
@@ -116,7 +117,7 @@ export default function SuiteEditorPage() {
   const [runId, setRunId] = useState<string | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
-  const [suiteMatchPatterns, setSuiteMatchPatterns] = useState<string[]>([])
+  const [suiteMatchPatterns, setSuiteMatchPatterns] = useState<string[] | undefined>(undefined)
 
   const [liveSessionId, setLiveSessionId] = useState<string | null>(null)
   const [liveSessionNumber, setLiveSessionNumber] = useState<number | null>(null)
@@ -131,10 +132,6 @@ export default function SuiteEditorPage() {
 
   const [filePath, setFilePath] = useState<string>("")
   const unsaved = !isCreateMode && content !== savedContent
-  const filenameError = isCreateMode && filename
-    ? getSuiteFilenameError(filename.trim(), suiteMatchPatterns)
-    : null
-  const hasInvalidFilename = isCreateMode && !!filename && !!filenameError
 
   const { suggestions: rawSuggestions } = useVariableSuggestions(null)
   const suggestions = useMemo(
@@ -143,6 +140,16 @@ export default function SuiteEditorPage() {
   )
 
   const displayFormState = useMemo(() => suiteYamlToFormState(content), [content])
+  const { filename, resolvedPath, setFilename } = useWorkspaceFilePath({
+    isCreateMode,
+    patterns: suiteMatchPatterns,
+    displayName: displayFormState?.name,
+    extension: '.suite.yaml',
+  })
+  const filenameError = isCreateMode && filename
+    ? getSuiteFilenameError(resolvedPath, suiteMatchPatterns)
+    : null
+  const hasInvalidFilename = isCreateMode && !!filename && !!filenameError
   const suiteId = displayFormState?.suiteId ?? ''
   const suiteName = displayFormState?.name || (isCreateMode ? t("suites.editor.title.new") : filePath)
 
@@ -273,9 +280,11 @@ export default function SuiteEditorPage() {
         if (cancelled) return
         const workspace = (r.config as { workspace?: { suiteMatch?: unknown } })?.workspace
         const patterns = workspace?.suiteMatch
-        if (Array.isArray(patterns)) setSuiteMatchPatterns(patterns as string[])
+        setSuiteMatchPatterns(Array.isArray(patterns) ? patterns as string[] : [])
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!cancelled) setSuiteMatchPatterns([])
+      })
     return () => { cancelled = true }
   }, [])
 
@@ -299,9 +308,9 @@ export default function SuiteEditorPage() {
     setIsSaving(true)
     try {
       if (isCreateMode) {
-        const fnameError = getSuiteFilenameError(filename.trim(), suiteMatchPatterns)
+        const fnameError = getSuiteFilenameError(resolvedPath, suiteMatchPatterns)
         if (fnameError) { toast.error(fnameError); return }
-        await createSuiteFile(filename.trim(), content)
+        await createSuiteFile(resolvedPath, content)
         toast.success(t("suites.editor.created"))
         const newSuiteId = displayFormState?.suiteId ?? ''
         if (!newSuiteId) {
@@ -323,7 +332,7 @@ export default function SuiteEditorPage() {
     } finally {
       setIsSaving(false)
     }
-  }, [isCreateMode, filename, suiteMatchPatterns, content, routeSuiteId, displayFormState?.suiteId, navigate, t])
+  }, [isCreateMode, resolvedPath, suiteMatchPatterns, content, routeSuiteId, displayFormState?.suiteId, navigate, t])
 
   const handleValidate = useCallback(async () => {
     setIsValidating(true)
@@ -733,25 +742,17 @@ export default function SuiteEditorPage() {
   const editorSurface = (
     <div className="flex h-full min-h-0 flex-col">
       {isCreateMode && (
-        <div className="px-4 pt-3">
-          <div className="rounded-md border bg-muted/15 px-3 py-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Label className="flex items-center gap-1 text-xs font-medium">
-                {t("suites.editor.filePath")} <InfoTip text={t("suites.editor.filePathHelp")} />
-              </Label>
-              <span className="text-[11px] text-muted-foreground">{t("suites.editor.filePathNote")}</span>
-            </div>
-            <Input
-              placeholder="my-suite.suite.yaml"
-              value={filename}
-              onChange={(e) => setFilename(e.target.value)}
-              className={`mt-2 max-w-md h-8 text-sm font-mono ${hasInvalidFilename ? 'border-red-500 focus-visible:ring-red-500' : ''}`}
-            />
-            {hasInvalidFilename && (
-              <p className="mt-1 text-xs text-red-500">{filenameError}</p>
-            )}
-          </div>
-        </div>
+        <WorkspaceFilePathField
+          label={t("suites.editor.filePath")}
+          helpText={t("suites.editor.filePathHelp")}
+          note={t("suites.editor.filePathNote")}
+          placeholder="my-suite.suite.yaml"
+          value={filename}
+          resolvedPath={resolvedPath}
+          error={filenameError}
+          inputClassName="h-8 text-sm font-mono"
+          onChange={setFilename}
+        />
       )}
       {editorTabs}
     </div>

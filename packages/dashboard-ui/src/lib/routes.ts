@@ -14,6 +14,9 @@ export const routes = {
   testNew: '/tests/new',
   hooks: '/hooks',
   hookNew: '/hooks/new',
+  reports: '/reports',
+  liveQa: '/live-qa',
+  bugs: '/bugs',
   insights: '/insights',
   config: '/config',
 

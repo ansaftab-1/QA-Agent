@@ -1,8 +1,5 @@
 import {
   DEFAULT_PLANNER_LIMITS,
-  DEFAULT_VIDEO_MODE,
-  VIDEO_MODES,
-  type VideoMode,
 } from '@vostride/agent-qa-schema'
 import { useYamlDocument } from '@/hooks/use-yaml-document'
 import { useTargetDetails } from '@/hooks/use-target-details'
@@ -77,15 +74,6 @@ function inheritedAppStateLabel(t: TFunction, value: MobileAppState | undefined)
   if (value === 'preserve') return ih(t, t('editor.settings.mobile.preserve'))
   if (value === 'reset') return ih(t, t('editor.settings.mobile.reset'))
   return t('editor.settings.mobile.selectAppState')
-}
-
-function videoLabel(t: TFunction, mode: VideoMode): string {
-  const labels = {
-    always: t('editor.settings.video.always'),
-    'on-failure': t('editor.settings.video.onFailure'),
-    never: t('editor.settings.video.never'),
-  } satisfies Record<VideoMode, string>
-  return labels[mode]
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -195,7 +183,6 @@ function WholeNumberInput({ label, value, placeholder, onCommit, min = 1 }: Whol
 export function TestSettingsPanel({ content, onChange, selectedTarget, isTest = true }: TestSettingsPanelProps) {
   const { t } = useTranslation()
   const { doc, getIn, setIn, deleteIn } = useYamlDocument(content)
-  const videoId = useId()
 
   function handleSet(path: string[], value: unknown) {
     if (value === '' || value === undefined || value === null) {
@@ -245,10 +232,6 @@ export function TestSettingsPanel({ content, onChange, selectedTarget, isTest = 
   const parsedAuthState = useMemo(() => parseAuthStateUse(rawAuthState), [rawAuthState])
   const [draftAuthStateName, setDraftAuthStateName] = useState(parsedAuthState.valid ? parsedAuthState.name : '')
   const retries = getIn(['use', 'retries']) as number | undefined
-  const rawVideo = getIn(['use', 'video'])
-  const video = rawVideo === undefined || rawVideo === null ? undefined : String(rawVideo)
-  const unlistedVideo =
-    video !== undefined && video !== '' && !VIDEO_MODES.some((mode) => mode === video) ? video : undefined
 
   const gHeadless = g?.browser?.headless
   const gRemote = g?.browser?.remote
@@ -266,7 +249,6 @@ export function TestSettingsPanel({ content, onChange, selectedTarget, isTest = 
   const gLogNetwork = g?.logCapture?.network
   const gParallel = g?.parallel
   const gAppState = g?.mobile?.appState
-  const inheritedVideo = ih(t, videoLabel(t, g?.video ?? DEFAULT_VIDEO_MODE))
   const mobileDevicePlaceholder = isTest
     ? t('editor.settings.mobile.devicePlaceholderTest')
     : t('editor.settings.mobile.devicePlaceholderSuite')
@@ -630,26 +612,6 @@ export function TestSettingsPanel({ content, onChange, selectedTarget, isTest = 
           {isTest && (
             <p className="col-span-2 text-[11px] text-muted-foreground">{t('editor.settings.retriesSuiteHint')}</p>
           )}
-        </div>
-        <div className="space-y-0.5">
-          <Label htmlFor={videoId} className="text-[11px] text-muted-foreground">{t('editor.settings.video')}</Label>
-          <Select
-            value={video ?? INHERIT_ENTRY}
-            onValueChange={(val) => handleSet(['use', 'video'], val === INHERIT_ENTRY ? undefined : val)}
-          >
-            <SelectTrigger id={videoId} className="w-full h-7 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={INHERIT_ENTRY}>{inheritedVideo}</SelectItem>
-              {VIDEO_MODES.map((mode) => (
-                <SelectItem key={mode} value={mode}>{videoLabel(t, mode)}</SelectItem>
-              ))}
-              {unlistedVideo !== undefined && (
-                <SelectItem value={unlistedVideo}>{unlistedVideo}</SelectItem>
-              )}
-            </SelectContent>
-          </Select>
         </div>
       </div>
     </div>

@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  GITHUB_ISSUE_URL,
-  GITHUB_REPOSITORY_URL,
   SUPPORT_EMAIL,
   SUPPORT_FEEDBACK_SUBJECT,
   buildFeedbackMailto,
@@ -40,9 +38,6 @@ function parseFeedbackMailto(url: string) {
 
 describe('support link constants', () => {
   it('defines exact static support targets', () => {
-    expect(GITHUB_ISSUE_URL).toBe('https://github.com/vostride/agent-qa/issues/new')
-    expect(GITHUB_ISSUE_URL).not.toContain('?')
-    expect(GITHUB_REPOSITORY_URL).toBe('https://github.com/vostride/agent-qa')
     expect(SUPPORT_EMAIL).toBe('support@vostride.com')
     expect(SUPPORT_FEEDBACK_SUBJECT).toBe('agent-qa feedback')
   })

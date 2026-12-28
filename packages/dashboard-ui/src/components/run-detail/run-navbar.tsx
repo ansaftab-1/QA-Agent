@@ -197,8 +197,6 @@ export function RunNavbar({
                   <h4 className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-2">{t('runDetail.navbar.heading.navigation')}</h4>
                   <ShortcutLegend hints={[
                     { key: '← →', label: t('runDetail.navbar.hint.previousNextAction') },
-                    { key: 'Space', label: t('runDetail.navbar.hint.playPause') },
-                    { key: 'V', label: t('runDetail.navbar.hint.framesVideo') },
                     { key: "\u2191 / K", label: t('runDetail.navbar.hint.previousItem') },
                     { key: "\u2193 / J", label: t('runDetail.navbar.hint.nextItem') },
                     { key: "Shift+\u2191", label: t('runDetail.navbar.hint.previousStep') },

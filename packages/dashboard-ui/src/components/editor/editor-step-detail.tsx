@@ -5,6 +5,7 @@ import { ConfidenceBadge } from '@/components/confidence-badge'
 import type { LiveSubAction } from '@/hooks/use-live-editor'
 import type { DisplayStep } from '@/lib/display-step'
 import { RESULT_WORDS } from '@/lib/action-vocabulary'
+import { resultMessage } from '@/lib/result-message'
 import { useTranslation } from '@/i18n'
 import type { TFunction } from 'i18next'
 
@@ -163,7 +164,7 @@ export function EditorStepDetail({ step, subAction }: EditorStepDetailProps) {
 
       {step.error && (
         <div className="bg-destructive/10 text-destructive rounded-sm p-2 text-xs break-words [overflow-wrap:anywhere]">
-          {step.error}
+          {resultMessage(step.error)}
         </div>
       )}
     </div>

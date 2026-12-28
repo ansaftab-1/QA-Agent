@@ -43,7 +43,6 @@ import { CacheSection } from "@/components/config-manager/cache-section"
 import { AuthStatesSection } from "@/components/config-manager/auth-states-section"
 import { LoggingSection } from "@/components/config-manager/logging-section"
 import { BrowserSection } from "@/components/config-manager/browser-section"
-import { VideoSection } from "@/components/config-manager/video-section"
 import { AccessibilitySection } from "@/components/config-manager/accessibility-section"
 import { PlannerSection } from "@/components/config-manager/planner-section"
 import { DashboardSection } from "@/components/config-manager/dashboard-section"
@@ -51,6 +50,7 @@ import { TestMatchSection } from "@/components/config-manager/test-match-section
 import { FilesSection } from "@/components/config-manager/files-section"
 import { LogCaptureSection } from "@/components/config-manager/log-capture-section"
 import { RunsSection } from "@/components/config-manager/runs-section"
+import { ComprehensiveQaSection } from "@/components/config-manager/comprehensive-qa-section"
 import { MobileSection } from "@/components/config-manager/mobile-section"
 import { KnowledgeSection } from "@/components/config-manager/knowledge-section"
 import { VisionSection } from "@/components/config-manager/vision-section"
@@ -77,9 +77,8 @@ const SECTION_COMPONENTS: Partial<Record<ConfigSectionId, readonly ComponentType
   "mobile-app-state": [MobileSection],
   browser: [BrowserSection],
   timeouts: [TimeoutSection],
-  runs: [RunsSection],
+  runs: [RunsSection, ComprehensiveQaSection],
   cache: [CacheSection],
-  video: [VideoSection],
   accessibility: [AccessibilitySection],
   "log-capture": [LogCaptureSection],
   "test-discovery": [TestMatchSection],

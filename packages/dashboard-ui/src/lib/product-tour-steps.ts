@@ -11,8 +11,6 @@ export const PRODUCT_TOUR_AUTO_START_PATHS = [
   routes.config,
 ] as const
 
-export const PRODUCT_TOUR_GITHUB_URL = 'https://github.com/vostride/agent-qa'
-
 export interface ProductTourRuntimeContext {
   exampleTestId?: string | null
   runId?: string | null
@@ -191,24 +189,6 @@ export const foundationProductTourSteps = [
     route: (context) => (context.runId ? routes.runDetail(context.runId) : null),
     targetId: 'tour-run-detail-reasoning',
     include: hasRun,
-  },
-  {
-    id: 'github-nudge',
-    get title() {
-      return t('tour.githubNudge.title')
-    },
-    get body() {
-      return t('tour.githubNudge.body')
-    },
-    centered: true,
-    action: {
-      get label() {
-        return t('tour.githubNudge.actionLabel')
-      },
-      href: PRODUCT_TOUR_GITHUB_URL,
-      icon: 'github',
-    },
-    include: hasSuccessfulRunDetailValue,
   },
   {
     id: 'runs-fallback',

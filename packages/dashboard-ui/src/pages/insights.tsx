@@ -8,11 +8,13 @@ import {
 import {
   fetchInsightsBreakdown,
   fetchInsightsKnowledgeChanges,
+  fetchRuns,
   fetchStats,
   fetchTokenEventStats,
   type InsightsBreakdownDimension,
   type InsightsBreakdownRow,
   type InsightsKnowledgeChanges,
+  type RunRow,
   type Stats,
   type TokenEventStats,
 } from "@/lib/api"
@@ -72,6 +74,62 @@ function getWindowFrom(timeWindow: InsightsTimeWindow) {
   return daysAgo(7)
 }
 
+function buildTestStats(runs: readonly RunRow[], fallback?: InsightsBreakdownRow): Stats {
+  if (runs.length === 0 && fallback) {
+    return {
+      totalRuns: fallback.runs,
+      passed: fallback.passed,
+      failed: fallback.failed,
+      flakeRate: fallback.flakeRate,
+      avgDuration: fallback.avgDuration,
+      runs: [],
+    }
+  }
+
+  let passed = 0
+  let failed = 0
+  let durationSum = 0
+  const byDate = new Map<string, { passed: number; failed: number; healed: number; durationSum: number; count: number }>()
+
+  for (const run of runs) {
+    const status = run.status.toLowerCase()
+    const isPassed = status === "passed" || status === "healed"
+    const isFailed = status === "failed" || status === "timeout"
+    if (isPassed) passed += 1
+    if (isFailed) failed += 1
+    durationSum += run.duration ?? 0
+
+    const iso = run.startedAt ?? run.endedAt ?? run.createdAt
+    const date = iso ? iso.slice(0, 10) : "unknown"
+    const bucket = byDate.get(date) ?? { passed: 0, failed: 0, healed: 0, durationSum: 0, count: 0 }
+    if (status === "healed") bucket.healed += 1
+    else if (isPassed) bucket.passed += 1
+    if (isFailed) bucket.failed += 1
+    bucket.durationSum += run.duration ?? 0
+    bucket.count += 1
+    byDate.set(date, bucket)
+  }
+
+  const totalRuns = runs.length
+  const decided = passed + failed
+  return {
+    totalRuns,
+    passed,
+    failed,
+    flakeRate: fallback?.flakeRate ?? (decided > 0 ? failed / decided : 0),
+    avgDuration: totalRuns > 0 ? Math.round(durationSum / totalRuns) : 0,
+    runs: Array.from(byDate.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, b]) => ({
+        date,
+        passed: b.passed,
+        failed: b.failed,
+        healed: b.healed,
+        duration: b.count > 0 ? Math.round(b.durationSum / b.count) : 0,
+      })),
+  }
+}
+
 export default function InsightsPage() {
   const { t } = useTranslation()
   usePageTitle(t("insights.title"))
@@ -90,6 +148,8 @@ export default function InsightsPage() {
   const [hasWindowError, setHasWindowError] = useState(false)
   const [hasBreakdownError, setHasBreakdownError] = useState(false)
   const [scopeMode, setScopeMode] = useState<InsightsScopeMode>("all")
+  const [selectedTest, setSelectedTest] = useState<string>("all")
+  const [testOptions, setTestOptions] = useState<InsightsBreakdownRow[]>([])
 
   useEffect(() => {
     let cancelled = false
@@ -100,16 +160,31 @@ export default function InsightsPage() {
       if (hasLoadedOverview) setIsWindowRefreshing(true)
 
       try {
-        const [statsData, tokenData] = await Promise.all([
-          fetchStats({ from, scope }),
-          fetchTokenEventStats({ from }),
-        ])
+        if (selectedTest !== "all") {
+          const [tokenData, filteredRunsData] = await Promise.all([
+            fetchTokenEventStats({ from }),
+            fetchRuns({ name: selectedTest, from, limit: 200 }),
+          ])
 
-        if (cancelled) return
+          if (cancelled) return
 
-        setStats(statsData)
-        setTokenStats(tokenData)
-        setHasWindowError(false)
+          const fallbackRow = testOptions.find((row) => row.label === selectedTest || row.key === selectedTest)
+          const exactRuns = filteredRunsData.runs.filter((r) => r.name === selectedTest)
+          setStats(buildTestStats(exactRuns, fallbackRow))
+          setTokenStats(tokenData)
+          setHasWindowError(false)
+        } else {
+          const [statsData, tokenData] = await Promise.all([
+            fetchStats({ from, scope }),
+            fetchTokenEventStats({ from }),
+          ])
+
+          if (cancelled) return
+
+          setStats(statsData)
+          setTokenStats(tokenData)
+          setHasWindowError(false)
+        }
       } catch {
         if (cancelled) return
 
@@ -130,7 +205,7 @@ export default function InsightsPage() {
     return () => {
       cancelled = true
     }
-  }, [timeWindow, scopeMode])
+  }, [timeWindow, scopeMode, selectedTest])
 
   useEffect(() => {
     let cancelled = false
@@ -169,6 +244,9 @@ export default function InsightsPage() {
         if (cancelled) return
 
         setBreakdownRows(breakdownData.rows)
+        if (breakdown === "test" && breakdownData.rows.length > 0) {
+          setTestOptions(breakdownData.rows)
+        }
         setHasBreakdownError(false)
       } catch {
         if (cancelled) return
@@ -204,6 +282,10 @@ export default function InsightsPage() {
   const isRange = timeWindow === "all"
   const scopeConfigured = stats?.scope?.configured ?? false
   const scopeActive = scopeMode === "scoped" && scopeConfigured
+  const visibleBreakdownRows =
+    selectedTest !== "all" && breakdown === "test"
+      ? breakdownRows.filter((row) => row.label === selectedTest || row.key === selectedTest)
+      : breakdownRows
 
   return (
     <div data-insights-page-root className="h-full min-h-0 overflow-y-auto p-4 md:p-6 space-y-6">
@@ -215,6 +297,23 @@ export default function InsightsPage() {
 
         <div className="flex flex-col gap-2 md:items-end">
           <div className="flex flex-wrap items-center gap-2 md:justify-end">
+            {testOptions.length > 0 ? (
+              <select
+                data-insights-test-filter
+                aria-label="Filter insights by test"
+                value={selectedTest}
+                onChange={(e) => setSelectedTest(e.target.value)}
+                className="h-8 rounded border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+              >
+                <option value="all">All tests ({testOptions.length})</option>
+                {testOptions.map((row) => (
+                  <option key={row.key} value={row.label}>
+                    {row.label} ({row.runs})
+                  </option>
+                ))}
+              </select>
+            ) : null}
+
             {scopeConfigured ? (
               <div className="inline-flex rounded border border-border p-0.5" aria-label={t("insights.scope.label")}>
                 {(["scoped", "all"] as const).map((value) => (
@@ -412,7 +511,7 @@ export default function InsightsPage() {
             ) : (
               <InsightsBreakdownTable
                 dimension={breakdown}
-                rows={breakdownRows}
+                rows={visibleBreakdownRows}
                 isRefreshing={isBreakdownRefreshing}
               />
             )}

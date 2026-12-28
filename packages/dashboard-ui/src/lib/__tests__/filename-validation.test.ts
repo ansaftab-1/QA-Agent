@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { getFilenameError, getWorkspaceFilenameError, isValidTestFilename } from '../filename-validation.js'
+import {
+  buildDefaultWorkspacePath,
+  extractDefaultDirectoryFromPatterns,
+  getFilenameError,
+  getWorkspaceFilenameError,
+  isValidTestFilename,
+  resolveWorkspaceFilePath,
+  slugifyFilenameStem,
+} from '../filename-validation.js'
 
 describe('getFilenameError', () => {
   describe('empty/whitespace', () => {
@@ -120,5 +128,38 @@ describe('getWorkspaceFilenameError', () => {
 
   it('keeps base path safety validation before pattern checks', () => {
     expect(getWorkspaceFilenameError('../escape.yaml', ['**/*.yaml'], 'testMatch')).toContain('..')
+  })
+})
+
+describe('workspace path helpers', () => {
+  it('extractDefaultDirectoryFromPatterns reads leading literal directories', () => {
+    expect(extractDefaultDirectoryFromPatterns(['tests/**/*.yaml'])).toBe('tests/')
+    expect(extractDefaultDirectoryFromPatterns(['specs/web/**/*.yaml'])).toBe('specs/web/')
+    expect(extractDefaultDirectoryFromPatterns(['suites/*.suite.yaml'])).toBe('suites/')
+    expect(extractDefaultDirectoryFromPatterns(['**/*.yaml'])).toBe('')
+    expect(extractDefaultDirectoryFromPatterns(['*.yaml'])).toBe('')
+    expect(extractDefaultDirectoryFromPatterns([])).toBe('')
+    expect(extractDefaultDirectoryFromPatterns(undefined)).toBe('')
+  })
+
+  it('slugifyFilenameStem normalizes display names cleanly', () => {
+    expect(slugifyFilenameStem('My Test')).toBe('my-test')
+    expect(slugifyFilenameStem('  Login / Checkout Flow!  ')).toBe('login-checkout-flow')
+    expect(slugifyFilenameStem('---')).toBe('')
+  })
+
+  it('buildDefaultWorkspacePath combines directory, slug, and extension', () => {
+    expect(buildDefaultWorkspacePath(['tests/**/*.yaml'], 'My Test', '.yaml')).toBe('tests/my-test.yaml')
+    expect(buildDefaultWorkspacePath(['suites/**/*.suite.yaml'], 'Smoke Suite', '.suite.yaml')).toBe('suites/smoke-suite.suite.yaml')
+    expect(buildDefaultWorkspacePath(['**/*.yaml'], 'My Test', '.yaml')).toBe('my-test.yaml')
+    expect(buildDefaultWorkspacePath(['tests/**/*.yaml'], '   ', '.yaml')).toBe('tests/')
+  })
+
+  it('resolveWorkspaceFilePath auto-prefixes bare filenames while preserving explicit paths', () => {
+    expect(resolveWorkspaceFilePath('login.yaml', ['tests/**/*.yaml'])).toBe('tests/login.yaml')
+    expect(resolveWorkspaceFilePath('login.yaml', ['specs/web/**/*.yaml'])).toBe('specs/web/login.yaml')
+    expect(resolveWorkspaceFilePath('tests/login.yaml', ['specs/web/**/*.yaml'])).toBe('tests/login.yaml')
+    expect(resolveWorkspaceFilePath('login.yaml', ['**/*.yaml'])).toBe('login.yaml')
+    expect(resolveWorkspaceFilePath('   ', ['tests/**/*.yaml'])).toBe('')
   })
 })

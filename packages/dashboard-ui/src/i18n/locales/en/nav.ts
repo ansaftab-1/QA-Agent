@@ -4,6 +4,7 @@ export default {
   'nav.tests': 'Tests',
   'nav.hooks': 'Hooks',
   'nav.suites': 'Suites',
+  'nav.reports': 'Reports',
   'nav.insights': 'Insights',
   'nav.config': 'Config',
   'nav.reportBug': 'Report a bug',

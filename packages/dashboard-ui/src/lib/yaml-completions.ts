@@ -1,5 +1,4 @@
 import * as monaco from 'monaco-editor'
-import { VIDEO_MODES } from '@vostride/agent-qa-schema'
 
 import { t } from '@/i18n'
 import type editor from '@/i18n/locales/en/editor'
@@ -139,7 +138,6 @@ const SCHEMA_MAP: SchemaField = {
           ],
         },
         { label: 'retries', kind: 'number', detail: 'number', documentation: 'editor.yaml.use.retries' },
-        { label: 'video', kind: 'enum', detail: 'enum', enumValues: [...VIDEO_MODES], documentation: 'editor.yaml.use.video' },
       ],
     },
     {
