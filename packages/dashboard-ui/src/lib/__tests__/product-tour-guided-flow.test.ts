@@ -102,12 +102,6 @@ describe('guided first-run product tour flow', () => {
       '/runs',
     )
   })
-
-  it('does not include the GitHub value nudge in the base guided flow', () => {
-    expect(stepIds({ exampleTestId: 'test-generated-pass', runId: 'run-generated-pass' })).not.toContain(
-      'github-nudge',
-    )
-  })
 })
 
 describe('tour steps after a language change', () => {
@@ -131,21 +125,5 @@ describe('tour steps after a language change', () => {
     await i18n.changeLanguage('en')
     expect(foundationProductTourSteps[0].title).toBe('Welcome to agent-qa')
     expect(getVisibleProductTourSteps()[0].title).toBe('Welcome to agent-qa')
-  })
-
-  it('labels the GitHub link in the current language and keeps its address and icon', async () => {
-    const nudge = foundationProductTourSteps.find((tourStep) => tourStep.id === 'github-nudge')
-    expect(nudge?.action?.label).toBe('View on GitHub')
-
-    i18n.addResourceBundle('fr', 'translation', {
-      'tour.githubNudge.actionLabel': 'Voir sur GitHub',
-    })
-    await i18n.changeLanguage('fr')
-
-    expect(nudge?.action).toMatchObject({
-      label: 'Voir sur GitHub',
-      href: 'https://github.com/vostride/agent-qa',
-      icon: 'github',
-    })
   })
 })

@@ -43,6 +43,9 @@ const HookEditorPage = lazy(() => import("@/pages/hook-editor"))
 const HookViewerPage = lazy(() => import("@/pages/hook-viewer"))
 const TestEditorPage = lazy(() => import("@/pages/test-editor"))
 const TestViewerPage = lazy(() => import("@/pages/test-viewer"))
+const ReportsPage = lazy(() => import("@/pages/reports"))
+const LiveQaPage = lazy(() => import("@/pages/live-qa"))
+const BugsPage = lazy(() => import("@/pages/bugs"))
 const InsightsPage = lazy(() => import("@/pages/insights"))
 const ConfigPage = lazy(() => import("@/pages/config"))
 const SuitesPage = lazy(() => import("@/pages/suites"))
@@ -370,6 +373,36 @@ const router = createBrowserRouter([
             ],
           },
         ],
+      },
+      {
+        path: "reports",
+        handle: { crumb: "Reports" },
+        errorElement: <RouteErrorBoundary />,
+        element: (
+          <Suspense fallback={<TableSkeleton />}>
+            <ReportsPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: "live-qa",
+        handle: { crumb: "Live QA" },
+        errorElement: <RouteErrorBoundary />,
+        element: (
+          <Suspense fallback={<DetailSkeleton />}>
+            <LiveQaPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: "bugs",
+        handle: { crumb: "Bugs" },
+        errorElement: <RouteErrorBoundary />,
+        element: (
+          <Suspense fallback={<TableSkeleton />}>
+            <BugsPage />
+          </Suspense>
+        ),
       },
       {
         path: "insights",

@@ -134,7 +134,7 @@ export function Timeline({ model, playhead, source, memberLabel, seekFraction, o
         onLostPointerCapture={() => { dragging.current = null }}>
         <div aria-hidden='true' className='absolute inset-x-0 top-3 h-1 rounded-full bg-muted' />
         {members?.map(member => <span key={member.model.testIndex} data-timeline-member-span={member.model.testIndex}
-          className={`absolute top-3 h-1 border-l border-background ${member.group.member.recording?.state !== 'present' ? 'bg-muted-foreground/30' : ''}`}
+          className='absolute top-3 h-1 border-l border-background'
           style={{ left: `${member.start * 100}%`, width: `${(member.end - member.start) * 100}%` }} />)}
         {(current || position !== undefined) && <>
           <div aria-hidden='true' className='absolute left-0 top-3 h-1 rounded-full bg-primary/50'

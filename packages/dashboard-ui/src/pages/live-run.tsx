@@ -8,6 +8,7 @@ import { LivePreview } from '@/components/live-preview/live-preview'
 import { StepList, type StepListUnit } from '@/components/live-run/step-list'
 import { AttemptsBlock, type AttemptPickerAttempt } from '@/components/run-detail/attempt-picker'
 import { FailureBanner } from '@/components/run-detail/failure-banner'
+import { resultMessage } from '@/lib/result-message'
 import { RetrievalRungBanner } from '@/components/run-detail/retrieval-rung-banner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -463,7 +464,7 @@ export default function LiveRunPage() {
           onPick={(attempt) => { handleAttemptPick(unit, attempt) }}
           showDuration={false}
         />
-        {earlier?.reason ? <FailureBanner summary={earlier.reason} /> : null}
+        {earlier?.reason ? <FailureBanner summary={resultMessage(earlier.reason)} /> : null}
       </>
     )
   }

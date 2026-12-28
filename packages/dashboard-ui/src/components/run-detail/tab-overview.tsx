@@ -5,6 +5,7 @@ import type { SectionDef, ReasoningPipelineHandle } from "@/components/reasoning
 import type { DisplayStep } from "@/lib/display-step"
 import { readIdempotentNoopMeta, type RunDetailSubAction } from "@vostride/agent-qa-schema"
 import { RESULT_WORDS, displayTargetName } from "@/lib/action-vocabulary"
+import { resultMessage } from "@/lib/result-message"
 import { t, useTranslation } from "@/i18n"
 
 import { Player, type PlayerProps } from "./player"
@@ -99,7 +100,7 @@ function buildSubActionSections(sub: RunDetailSubAction): SectionDef[] {
     children:
       sub.result.error === undefined ? null : (
         <div className="bg-destructive/10 text-destructive rounded-sm p-2 text-xs break-words [overflow-wrap:anywhere]">
-          {sub.result.error}
+          {resultMessage(sub.result.error)}
         </div>
       ),
   })
@@ -158,7 +159,7 @@ export function TabOverview({
                 data-step-error
                 className="bg-destructive/10 text-destructive rounded-sm p-2 text-sm break-words [overflow-wrap:anywhere]"
               >
-                {step.error}
+                {resultMessage(step.error)}
               </div>
             </div>
           ) : null}

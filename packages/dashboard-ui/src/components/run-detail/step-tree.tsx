@@ -8,6 +8,7 @@ import { MemberGroup } from "./member-group"
 import { StepTreeItem } from "./step-tree-item"
 import { AttemptsBlock } from "./attempt-picker"
 import { FailureBanner } from "./failure-banner"
+import { resultMessage } from "@/lib/result-message"
 import type { ExecutionLogEntry } from "@/lib/api"
 import { displayStepsForGroups, type DisplayStep } from "@/lib/display-step"
 import type { MemberFlakiness, RunDetailGroup, RunDetailUnitView } from "@/lib/run-detail-view"
@@ -259,7 +260,7 @@ export function StepTree({
           unitName={entry.suiteName}
           onPick={(attempt) => onAttemptPick?.(unit.handle, attempt)}
         />
-        {earlier && entry.failure ? <FailureBanner summary={entry.failure} /> : null}
+        {earlier && entry.failure ? <FailureBanner summary={resultMessage(entry.failure)} /> : null}
         <ul role="group" className="ml-2 border-l border-border/70">
           {entries.map((member) => memberGroup(member, earlierAttempt || earlier))}
         </ul>

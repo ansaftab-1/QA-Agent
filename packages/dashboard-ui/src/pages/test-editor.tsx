@@ -28,6 +28,8 @@ import { EmptyState } from "@/components/empty-state"
 import { MonacoEditor } from "@/components/monaco-editor"
 import { VisualBuilder } from "@/components/visual-builder"
 import { useVariableSuggestions } from '@/hooks/use-variable-suggestions'
+import { useWorkspaceFilePath } from "@/hooks/use-workspace-file-path"
+import { WorkspaceFilePathField } from "@/components/workspace-file-path-field"
 import { TestSettingsPanel } from "@/components/test-settings-panel"
 import { TestNavbar } from "@/components/test-navbar"
 import { RunResultsPanel } from "@/components/run-results-panel"
@@ -220,7 +222,6 @@ export default function TestEditorPage() {
 
   const [content, setContent] = useState(isCreateMode ? DEFAULT_TEMPLATE : "")
   const [savedContent, setSavedContent] = useState("")
-  const [filename, setFilename] = useState("")
   const [isLoading, setIsLoading] = useState(!isCreateMode)
   const [notFound, setNotFound] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
@@ -244,10 +245,6 @@ export default function TestEditorPage() {
 
   const [filePath, setFilePath] = useState('')
   const unsaved = !isCreateMode && content !== savedContent
-  const filenameError = isCreateMode && filename
-    ? getWorkspaceFilenameError(filename.trim(), testMatchPatterns, 'testMatch')
-    : null
-  const hasInvalidFilename = isCreateMode && !!filename && !!filenameError
 
   // Load file content
   useEffect(() => {
@@ -305,6 +302,16 @@ export default function TestEditorPage() {
     lastValidFormStateRef.current = formState
   }
   const displayFormState = formState ?? lastValidFormStateRef.current
+  const { filename, resolvedPath, setFilename } = useWorkspaceFilePath({
+    isCreateMode,
+    patterns: testMatchPatterns,
+    displayName: displayFormState?.name,
+    extension: '.yaml',
+  })
+  const filenameError = isCreateMode && filename
+    ? getWorkspaceFilenameError(resolvedPath, testMatchPatterns, 'testMatch')
+    : null
+  const hasInvalidFilename = isCreateMode && !!filename && !!filenameError
   const stableLiveSteps = useStableDraftSteps(displayFormState?.steps ?? [])
 
   const liveSteps = useMemo(
@@ -422,13 +429,13 @@ export default function TestEditorPage() {
     setIsSaving(true)
     try {
       if (isCreateMode) {
-        const fnameError = getWorkspaceFilenameError(filename.trim(), testMatchPatterns, 'testMatch')
+        const fnameError = getWorkspaceFilenameError(resolvedPath, testMatchPatterns, 'testMatch')
         if (fnameError) {
           toast.error(fnameError)
           return
         }
         if (await refuseInvalidContent()) return
-        await createTestFile(filename.trim(), content)
+        await createTestFile(resolvedPath, content)
         toast.success(t("editor.page.created"))
         openCreatedTest()
       } else {
@@ -447,7 +454,7 @@ export default function TestEditorPage() {
     } finally {
       setIsSaving(false)
     }
-  }, [isCreateMode, filename, testMatchPatterns, content, testId, refuseInvalidContent, openCreatedTest, t])
+  }, [isCreateMode, resolvedPath, testMatchPatterns, content, testId, refuseInvalidContent, openCreatedTest, t])
 
   const closeLiveMode = useCallback(() => {
     logLiveDebug("page", "closing live mode", {
@@ -662,13 +669,13 @@ export default function TestEditorPage() {
     // Auto-save first
     try {
       if (isCreateMode) {
-        const fnameError = getWorkspaceFilenameError(filename.trim(), testMatchPatterns, 'testMatch')
+        const fnameError = getWorkspaceFilenameError(resolvedPath, testMatchPatterns, 'testMatch')
         if (fnameError) {
           toast.error(fnameError)
           return
         }
         if (await refuseInvalidContent()) return
-        await createTestFile(filename.trim(), content)
+        await createTestFile(resolvedPath, content)
         openCreatedTest()
         return
       }
@@ -698,7 +705,7 @@ export default function TestEditorPage() {
       )
       setIsRunning(false)
     }
-  }, [isRunning, isCreateMode, filename, testMatchPatterns, content, unsaved, testId, filePath, refuseInvalidContent, openCreatedTest, t])
+  }, [isRunning, isCreateMode, resolvedPath, testMatchPatterns, content, unsaved, testId, filePath, refuseInvalidContent, openCreatedTest, t])
 
   const handleRunClose = useCallback(() => {
     setRunId(null)
@@ -908,27 +915,16 @@ export default function TestEditorPage() {
   const editorSurface = (
     <div className="flex h-full min-h-0 flex-col">
       {isCreateMode && (
-        <div className="px-4 pt-3">
-          <div className="rounded-md border bg-muted/15 px-3 py-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Label className="flex items-center gap-1 text-xs font-medium">
-                {t("editor.page.filePath")} <InfoTip text={t("editor.page.filePathHelp")} />
-              </Label>
-              <span className="text-[11px] text-muted-foreground">
-                {t("editor.page.filePathNote")}
-              </span>
-            </div>
-            <Input
-              placeholder="my-test.yaml"
-              value={filename}
-              onChange={(e) => setFilename(e.target.value)}
-              className={`mt-2 max-w-md ${hasInvalidFilename ? "border-red-500 focus-visible:ring-red-500" : ""}`}
-            />
-            {hasInvalidFilename && (
-              <p className="mt-1 text-xs text-red-500">{filenameError}</p>
-            )}
-          </div>
-        </div>
+        <WorkspaceFilePathField
+          label={t("editor.page.filePath")}
+          helpText={t("editor.page.filePathHelp")}
+          note={t("editor.page.filePathNote")}
+          placeholder="my-test.yaml"
+          value={filename}
+          resolvedPath={resolvedPath}
+          error={filenameError}
+          onChange={setFilename}
+        />
       )}
       {editorTabs}
     </div>

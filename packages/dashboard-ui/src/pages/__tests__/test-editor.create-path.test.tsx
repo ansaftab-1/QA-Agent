@@ -202,4 +202,20 @@ describe('TestEditorPage create path validation', () => {
 
     expect(createTestFileMock).toHaveBeenCalledWith('specs/web/login.yaml', expect.any(String))
   })
+
+  it('auto-populates the default path from workspace.testMatch on mount', async () => {
+    await renderPage()
+
+    const input = container.querySelector('input[placeholder="my-test.yaml"]') as HTMLInputElement | null
+    expect(input).not.toBeNull()
+    expect(input!.value).toBe('specs/web/my-test.yaml')
+  })
+
+  it('auto-prefixes a bare filename with the workspace.testMatch directory', async () => {
+    await renderPage()
+
+    await saveWithFilename('login.yaml')
+
+    expect(createTestFileMock).toHaveBeenCalledWith('specs/web/login.yaml', expect.any(String))
+  })
 })

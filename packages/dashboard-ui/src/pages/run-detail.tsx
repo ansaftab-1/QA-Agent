@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react"
-import { useRecordingDurations } from '@/hooks/use-recording-durations'
 import { useParams, useNavigate, useSearchParams, useLocation } from "react-router"
 import { routes, arrivedOnVerdictFrom, VERDICT_ROW_CATCH_UP_MAX, VERDICT_ROW_CATCH_UP_MS } from "@/lib/routes"
 import { toast } from "sonner"
@@ -20,6 +19,7 @@ import { RunNavbar } from "@/components/run-detail/run-navbar"
 import { ArtifactDrawer, type ArtifactDrawerTab } from "@/components/run-detail/artifact-drawer"
 import { StepTree, type StepTreeAttemptUnit } from "@/components/run-detail/step-tree"
 import { FailureBanner } from "@/components/run-detail/failure-banner"
+import { resultMessage } from "@/lib/result-message"
 import { TabPanels } from "@/components/run-detail/tab-panels"
 import { FeedbackComposer } from "@/components/run-detail/feedback-composer"
 import { useRunFeedback } from "@/hooks/use-run-feedback"
@@ -629,7 +629,9 @@ export default function RunDetailPage() {
         : !carriesAttempt && selected === unit.lastAttempt
     })
   }, [allExecutionLogs, attemptUnits, attemptUnit, unitOfMember, selectedFor])
-  const { groups, ready: mediaDurationsReady, decodedDurations } = useRecordingDurations(recordedGroups, id ?? '')
+  const groups = recordedGroups
+  const mediaDurationsReady = true
+  const decodedDurations = useMemo(() => new Map<number, number>(), [])
   const visibleGroups = useMemo(() => filterGroups(groups, memberFilter), [groups, memberFilter])
   // The op's bytes and the chip word, joined to member handles. The page composes no sentence.
   const analysisView = useMemo(
@@ -804,13 +806,10 @@ export default function RunDetailPage() {
   const timelineModel = useMemo(() => timelineGroup ? buildTimelineModel(timelineGroup) : null, [timelineGroup])
   const suiteModel = useMemo(() => buildSuiteTimeline(visibleGroups), [visibleGroups, t])
   const recording = timelineGroup?.member.recording
-  const [sourceChoice, setSourceChoice] = useState<{ member: string; source: PlayerSource }>()
-  const playerMember = `${id}:${timelineGroup?.member.testIndex}:${recording?.state}`
-  const playerSource = sourceChoice?.member === playerMember ? sourceChoice.source : initialPlayerSource(recording, timelineModel?.axis ?? 'ordinal')
-  const setPlayerSource = (source: PlayerSource) => {
+  const playerSource: PlayerSource = 'frames'
+  const setPlayerSource = (_source: PlayerSource) => {
     setContinueMember(undefined)
     setObservedPosition(undefined)
-    setSourceChoice({ member: playerMember, source })
   }
   const observePlayhead = (address: Playhead) => {
     setTreeSelection(selectionFromPlayhead(address))
@@ -821,28 +820,12 @@ export default function RunDetailPage() {
     if (!target) return
     if (address ?? target.playhead) setPlayheadFrom((address ?? target.playhead)!)
     else { setSelection(null); setTimelineMemberIndex(target.member.model.testIndex) }
-    const member = target.member.group.member
-    // An explicit video scrub keeps Video, including a truthful absence pane at gaps.
-    if (playerSource === 'video') setSourceChoice({ member: `${id}:${member.testIndex}:${member.recording?.state}`, source: 'video' })
     setSeekFraction(target.localFraction)
     setSeekRevision(value => value + 1)
     setObservedPosition(fraction)
   }
   const advanceRecording = () => {
-    const index = visibleGroups.findIndex(group => group === timelineGroup)
-    const next = visibleGroups[index + 1]
-    if (!next) { setContinueMember(undefined); return }
-    const model = buildTimelineModel(next)
-    const address = model.markers[0] ?? model.playhead
-    if (address) setPlayheadFrom(address)
-    else { setSelection(null); setTimelineMemberIndex(next.member.testIndex) }
-    const recording = next.member.recording
-    setSourceChoice({ member: `${id}:${next.member.testIndex}:${recording?.state}`, source: 'video' })
-    setSeekFraction(model.axis === 'time' ? 0 : undefined)
-    setSeekRevision(value => value + 1)
-    const playable = recording?.state === 'present' && !recording.ref.evidenceIncomplete
-    setContinueMember(playable ? next.member.testIndex : undefined)
-    setObservedPosition(suiteModel.members[index + 1]?.start)
+    setContinueMember(undefined)
   }
   const handleCitedArtifact = useCallback((sha: string) => {
     for (const group of groups) {
@@ -859,7 +842,6 @@ export default function RunDetailPage() {
         return
       }
       setPlayheadFrom(marker)
-      setSourceChoice({ member: `${id}:${group.member.testIndex}:${group.member.recording?.state}`, source: 'frames' })
       setActiveTab('overview')
       return
     }
@@ -986,12 +968,6 @@ export default function RunDetailPage() {
     const map: Record<string, (e: KeyboardEvent) => void | boolean> = {
       arrowleft: event => moveMarker(event, -1),
       arrowright: event => moveMarker(event, 1),
-      v: event => {
-        if (isTimelineKeyIgnored(event)) return false
-        const source = playerSource === 'video' ? 'frames' : 'video'
-        storePlayerSource(source)
-        setPlayerSource(source)
-      },
       arrowdown: event => {
         if (navigationIgnored(event)) return false
         if (navItems.length === 0) return
@@ -1059,7 +1035,7 @@ export default function RunDetailPage() {
     }
     return map
   }, [navItems, currentNavIdx, selection, run, navigate, artifactDrawerOpen, pipelineRef, openArtifactDrawer,
-    visibleGroups, playhead, playerSource, playerMember, lightboxSha, displaySteps, expandedStepId, t])
+    visibleGroups, playhead, playerSource, lightboxSha, displaySteps, expandedStepId, t])
 
   useKeyboardShortcuts(shortcuts)
 
@@ -1291,14 +1267,14 @@ export default function RunDetailPage() {
               ) : null}
 
               {onEarlierAttempt ? (
-                earlierFailure && <FailureBanner summary={earlierFailure} />
+                earlierFailure && <FailureBanner summary={resultMessage(earlierFailure)} />
               ) : (
                 <>
                   {runStatusClass(run.status) === 'fail' && run.failureSummary && (
-                    <FailureBanner summary={run.failureSummary} />
+                    <FailureBanner summary={resultMessage(run.failureSummary)} />
                   )}
                   {runStatusClass(run.status) === 'cancelled' && run.failureSummary && (
-                    <FailureBanner summary={run.failureSummary} tone="neutral" />
+                    <FailureBanner summary={resultMessage(run.failureSummary)} tone="neutral" />
                   )}
                 </>
               )}
