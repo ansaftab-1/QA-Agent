@@ -56,7 +56,7 @@ import type {
 import { wrapAppObservedData } from '@vostride/agent-qa-safety'
 import type { Action } from '@vostride/agent-qa-schema'
 import type { ActionResult } from '@vostride/agent-qa-ctrl'
-import { toBusStepStatus, type StepResult, type StepTrace, type SubActionTrace, type TokenUsage } from '../result.js'
+import { toBusStepStatus, type RecordedStepBug, type StepResult, type StepTrace, type SubActionTrace, type TokenUsage } from '../result.js'
 import { stampCaptureMode, type CaptureStamp } from '@vostride/agent-qa-ctrl'
 import { normalizePointerActionForStep } from '../tools/pointer-action-normalization.js'
 import { defaultRegistry } from '@vostride/agent-qa-ctrl'
@@ -230,6 +230,47 @@ async function runStep(
       ? 0
       : (ports.knowledgeBudgets?.searchResults ?? PROVISIONAL_BRIEF_TOKEN_BUDGET))
   const deadline = ports.stepTimeout ? startTime + ports.stepTimeout : 0
+  const effectivePageTimeoutMs = ports.pageTimeoutMs ?? 120_000
+  const recordedBugs: RecordedStepBug[] = []
+  const seenBugKeys = new Set<string>()
+  const pagesVisited = new Set<string>()
+  let currentPage = ''
+  let pageEnteredAt = startTime
+  let pageStuckCount = 0
+  let browserReopenCount = 0
+
+  const isFatalCannotRunError = (msg: string): boolean =>
+    /no android device|runs no android device|names no model|no connected device|no emulator|no browser|executable doesn't exist|unauthorized|\b401\b|token expired|invalid api key/i.test(msg)
+
+  const isCrashOrPageLoadError = (msg: string): boolean =>
+    /crash|anr|not responding|frozen|fatal exception|process died|target closed|page closed|page crashed|err_connection|err_name_not_resolved|failed to load|blank screen|navigation failed|net::err_/i.test(msg)
+
+  const formatRecordedBugsError = (fallbackError?: string): string => {
+    if (recordedBugs.length === 0) return fallbackError ?? 'Step failed'
+    return recordedBugs
+      .map((bug, idx) => `Bug ${idx + 1} [${bug.page}]: ${bug.error}`)
+      .join('\n')
+  }
+
+  const recordStepBug = (rawError: string, page?: string, screenshotRef?: string): boolean => {
+    const cleanError = recordMask(rawError).trim()
+    if (!cleanError) return false
+    const resolvedPage = (page || currentPage || 'Unknown page').trim()
+    const key = `${resolvedPage.toLowerCase()}::${cleanError.toLowerCase()}`
+    if (seenBugKeys.has(key)) return false
+    seenBugKeys.add(key)
+    const bug: RecordedStepBug = {
+      id: `step-bug-${recordedBugs.length + 1}`,
+      page: resolvedPage,
+      step: stepInstruction,
+      error: cleanError,
+      ...(screenshotRef ? { screenshotRef } : {}),
+      timestamp: new Date().toISOString(),
+    }
+    recordedBugs.push(bug)
+    ports.onBugFound?.(bug)
+    return true
+  }
   const settlePolicy = ports.settlePolicy
 
   // A missing reader means no rung, and a rejected probe folds to `undefined`, never a failed step.
@@ -632,21 +673,26 @@ async function runStep(
       ...(context.interpolatedVariables ? { interpolatedVariables: context.interpolatedVariables } : {}),
     })
     // Every terminal path runs `finish()`, so the step's event fires here exactly once.
+    const effectiveStatus: StepResult['status'] =
+      recordedBugs.length > 0 && status === 'passed' ? 'failed' : status
+    const effectiveError = recordedBugs.length > 0 ? formatRecordedBugsError(error) : error
     const durationMs = performance.now() - startTime
     // `tokenUsage()` is the one producer of this step's usage, shared with the legacy trace.
-    ports.events?.stepFinalized(evidence, { status: toBusStepStatus(status), durationMs, error, tokenUsage: tokenUsage() })
+    ports.events?.stepFinalized(evidence, { status: toBusStepStatus(effectiveStatus), durationMs, error: effectiveError, tokenUsage: tokenUsage() })
     // Exactly `projectLegacyTrace(result.evidence)`; the loop never mutates it after projection.
     const subActions = projectLegacyTrace(evidence)
-    const trace = buildStepTrace(subActions, status === 'passed' ? 'success' : 'failure', error, tokenUsage())
+    const trace = buildStepTrace(subActions, effectiveStatus === 'passed' ? 'success' : 'failure', effectiveError, tokenUsage())
     const result: StepResult = {
       name: stepInstruction,
-      status,
+      status: effectiveStatus,
       duration: durationMs,
       trace,
       evidence,
     }
     if (lastPlannedAction) result.action = lastPlannedAction
-    if (error) result.error = error
+    if (effectiveError) result.error = effectiveError
+    if (recordedBugs.length > 0) result.recordedBugs = [...recordedBugs]
+    if (pagesVisited.size > 0) result.pagesVisited = Array.from(pagesVisited)
     const lastSub = subActions.length > 0 ? subActions[subActions.length - 1] : undefined
     if (lastSub?.annotation) result.annotation = lastSub.annotation
     return result
@@ -839,6 +885,35 @@ async function runStep(
       observation = observationEvidence(settled)
       settledHash = settled.hash
       screenshot = settled.screenshot
+      const activeTabTitle = screenState.tabs?.find((tab) => tab.acting)?.title
+      const observedPage = (screenState.url || activeTabTitle || '').trim()
+      if (observedPage) {
+        pagesVisited.add(observedPage)
+        if (observedPage !== currentPage) {
+          currentPage = observedPage
+          pageEnteredAt = performance.now()
+          pageStuckCount = 0
+        }
+      }
+      if (
+        ports.continueOnFailure &&
+        !ports.abortSignal?.aborted &&
+        currentPage &&
+        effectivePageTimeoutMs > 0 &&
+        performance.now() - pageEnteredAt > effectivePageTimeoutMs
+      ) {
+        pageStuckCount += 1
+        recordStepBug(
+          `Page took longer than ${Math.round(effectivePageTimeoutMs / 1000)}s and stayed stuck.`,
+          currentPage,
+        )
+        pageEnteredAt = performance.now()
+        if (pageStuckCount >= 2) {
+          return failure(formatRecordedBugsError(`Stuck on page ${currentPage}`))
+        }
+        context.failureContext =
+          `Time limit reached on page "${currentPage}". The issue was recorded. Move to the next page or check now.`
+      }
       stepRecord.start(screenState)
       if (pendingStaleBinding === undefined) stepRecord.addObservation(settled.id, 'plan')
     } catch (err) {
@@ -1408,10 +1483,40 @@ async function runStep(
       if (rawPlan.failureKind === 'infeasible') {
         const reason = redactSecretValue(rawPlan.failureReason ?? '', ports.secretRedactor)
         recorder.recordTermination({ kind: 'infeasible', reason })
+        if (ports.continueOnFailure && !ports.abortSignal?.aborted && !isFatalCannotRunError(reason)) {
+          recordStepBug(
+            reason || `Step declared infeasible`,
+            currentPage || 'Unknown page',
+            liveDecisionEvidence?.decisionScreenshotRef?.id,
+          )
+          if (isCrashOrPageLoadError(reason) && ports.reopenBrowser && browserReopenCount < 2) {
+            browserReopenCount += 1
+            const reopened = await ports.reopenBrowser().catch(() => false)
+            if (reopened) {
+              context.failureContext = `Page crash recorded (${reason}). Browser reopened — continue to the next page or check.`
+              continue
+            }
+          }
+        }
         // The declaration's own reason (an ambiguity refusal's candidates) stays first.
         const unproven = await verifyEnding('infeasible', lastExecutedAction)
         if (typeof unproven !== 'string') return unproven
         return failure(withUnproven(`Step declared infeasible: ${reason}`, unproven))
+      }
+      if (ports.continueOnFailure && !ports.abortSignal?.aborted && !isFatalCannotRunError(reasoning)) {
+        recordStepBug(
+          reasoning || 'Step failed',
+          currentPage || 'Unknown page',
+          liveDecisionEvidence?.decisionScreenshotRef?.id,
+        )
+        if (isCrashOrPageLoadError(reasoning) && ports.reopenBrowser && browserReopenCount < 2) {
+          browserReopenCount += 1
+          const reopened = await ports.reopenBrowser().catch(() => false)
+          if (reopened) {
+            context.failureContext = `Page crash recorded (${reasoning}). Browser reopened — continue to the next page or check.`
+            continue
+          }
+        }
       }
       const unproven = await verifyEnding('give-up', lastExecutedAction)
       if (typeof unproven !== 'string') return unproven
@@ -1871,6 +1976,27 @@ async function runStep(
         decisionEvidence,
       )
       if (unresolvedEnding !== undefined) {
+        if (
+          ports.continueOnFailure &&
+          !ports.abortSignal?.aborted &&
+          !isFatalCannotRunError(unresolvedEnding) &&
+          isCrashOrPageLoadError(unresolvedEnding)
+        ) {
+          recordStepBug(
+            unresolvedEnding,
+            currentPage || 'Unknown page',
+            decisionEvidence?.decisionScreenshotRef?.id,
+          )
+          if (ports.reopenBrowser && browserReopenCount < 2) {
+            browserReopenCount += 1
+            const reopened = await ports.reopenBrowser().catch(() => false)
+            if (reopened) {
+              context.failureContext =
+                `Crash/page-load error recorded (${unresolvedEnding}). Browser reopened — move to the next page or check.`
+              continue
+            }
+          }
+        }
         recordUnverifiedEnding('unresolved', unresolvedEnding)
         return failure(unresolvedEnding)
       }
@@ -2095,7 +2221,7 @@ async function runStep(
 
       if (verifyResult.verification.isAppError) {
         recorder.recordVerdictSource('verifier-model')
-        recordTakenAction(
+        const recordedIdx = recordTakenAction(
           recorder,
           reasoning,
           recordedPair,
@@ -2105,6 +2231,34 @@ async function runStep(
           grounding,
           decisionEvidence,
         )
+        if (
+          ports.continueOnFailure &&
+          !ports.abortSignal?.aborted &&
+          !isFatalCannotRunError(verifyResult.verification.reasoning)
+        ) {
+          const bugReason = verifyResult.verification.reasoning || 'Application error detected'
+          recordStepBug(
+            bugReason,
+            currentPage || 'Unknown page',
+            decisionEvidence?.decisionScreenshotRef?.id,
+          )
+          if (isCrashOrPageLoadError(bugReason) && ports.reopenBrowser && browserReopenCount < 2) {
+            browserReopenCount += 1
+            await ports.reopenBrowser().catch(() => false)
+          }
+          context.subActionHistory!.push({
+            action: JSON.stringify(action),
+            reasoning,
+            result: 'failure',
+            error: `Bug recorded — continue checking: ${bugReason}`,
+            data: guardActionData(execResult.data, ports.guardBlob),
+            ...historyEvidence,
+          })
+          context.failureContext =
+            `Bug recorded on "${currentPage || 'current page'}": ${bugReason}. Do NOT stop here — move on and continue checking the remaining elements and pages.`
+          pendingBoundary = recordedIdx
+          continue
+        }
         return failure(`Application error: ${verifyResult.verification.reasoning}`)
       }
 

@@ -30,6 +30,7 @@ import type { UniqueValueGenerator } from '@vostride/agent-qa-ctrl'
 import type { Planner, Verifier, PlannerConfig } from './types.js'
 import type { RecordLedger } from './record-ledger.js'
 import type { LoopSettlePolicy } from './settle-policy.js'
+import type { RecordedStepBug } from '../result.js'
 import type { SecretRedactorPort, SecretResolver } from '@vostride/agent-qa-ctrl'
 import type { CtrlSession } from '@vostride/agent-qa-ctrl'
 
@@ -202,6 +203,14 @@ export interface LoopPorts {
   plannerConfig?: PlannerConfig
   /** Wall-clock timeout for a single step (ms). 0 or undefined = no timeout. */
   stepTimeout?: number
+  /** Wall-clock limit for staying on a single page before moving on (ms). */
+  pageTimeoutMs?: number
+  /** When true, record bugs and keep checking instead of returning on the first app error. */
+  continueOnFailure?: boolean
+  /** Fired whenever a unique bug is recorded during a step. */
+  onBugFound?: (bug: RecordedStepBug) => void
+  /** Reopen the browser/page after a crash or page-not-loading failure. */
+  reopenBrowser?: () => Promise<boolean>
   settlePolicy: LoopSettlePolicy
   logger?: LoopLogger
   logCapture?: { console?: boolean; network?: boolean }

@@ -137,7 +137,7 @@ import type { AnalyticsRemotePlugin } from '@vostride/agent-qa-analytics'
 import { createShutdownController } from './shutdown-controller.js'
 import { rememberPluginRemoteRefusals, webRefusalMemory } from './plugin-remote-refusals.js'
 import { buildDirectRunMembers } from './direct-run-members.js'
-import { resolveMemberRunSettings } from './member-run-settings.js'
+import { loadDashboardComprehensiveFallback, resolveMemberRunSettings } from './member-run-settings.js'
 import { resolveIsCI } from '../ci-env.js'
 import { showUpdateNoticeBeforeExit, type UpdateNotice } from '../update-notice-gate.js'
 
@@ -4176,6 +4176,7 @@ export async function produceSuiteRunMembers(
       const memberSettings = resolveMemberRunSettings(
         { project: config.use, suite: prepared.suite.use, test: test.use },
         memberFlags,
+        { fallbackComprehensive: loadDashboardComprehensiveFallback(configDir) },
       )
       suitePlannerMembers.push({ testName: test.name, filePath: identityPath, limits: plannerConfig })
       const globalIndex = members.length
@@ -5096,6 +5097,7 @@ export async function produceDirectRunMembers(
       const memberSettings = resolveMemberRunSettings(
         { project: config.use, test: test.use },
         testFlagOverrides,
+        { fallbackComprehensive: loadDashboardComprehensiveFallback(configDir) },
       )
 
       const startPlace = adapterPlaceEvidence(bound?.adapter)

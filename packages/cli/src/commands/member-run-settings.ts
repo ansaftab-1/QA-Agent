@@ -1,4 +1,6 @@
 // A member's run settings from one merge of the project's, the suite's and the test's `use`, flags last.
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   resolveComprehensiveConfig,
   type ResolvedComprehensiveConfig,
@@ -24,9 +26,45 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
     : undefined
 }
 
+export interface MemberRunSettingsOptions {
+  /** Fallback comprehensive settings (e.g. from dashboard comprehensive-qa-settings.json). */
+  readonly fallbackComprehensive?: unknown
+}
+
+/**
+ * Reads dashboard-saved Comprehensive Android QA settings when present so runs
+ * triggered from the CLI or Dashboard honor `continueOnFailure` without needing
+ * duplicate edits in `agent-qa.config.yaml`.
+ */
+export function loadDashboardComprehensiveFallback(configDir: string): Record<string, unknown> | undefined {
+  const candidates = [
+    join(configDir, '.agent-qa', 'comprehensive-qa-settings.json'),
+  ]
+  for (const filePath of candidates) {
+    if (!existsSync(filePath)) continue
+    try {
+      const parsed = JSON.parse(readFileSync(filePath, 'utf8')) as Record<string, unknown>
+      if (parsed['comprehensiveMode'] !== true) return undefined
+      return {
+        enabled: true,
+        continueOnFailure: parsed['continueOnFailure'] !== false,
+        autoRecovery: parsed['autoRecovery'] !== false,
+        ...(typeof parsed['maxActionsPerStep'] === 'number' ? { maxActionsPerStep: parsed['maxActionsPerStep'] } : {}),
+        ...(typeof parsed['maxPlannerCallsPerStep'] === 'number' ? { maxPlannerCallsPerStep: parsed['maxPlannerCallsPerStep'] } : {}),
+        ...(typeof parsed['previousStepsContext'] === 'number' ? { previousStepsContext: parsed['previousStepsContext'] } : {}),
+        ...(typeof parsed['maxRecoveryRetries'] === 'number' ? { maxRecoveryRetries: parsed['maxRecoveryRetries'] } : {}),
+      }
+    } catch {
+      return undefined
+    }
+  }
+  return undefined
+}
+
 export function resolveMemberRunSettings(
   blocks: MemberUseBlocks,
   flags: Record<string, unknown>,
+  options?: MemberRunSettingsOptions,
 ): MemberRunSettings {
   const merged = mergeUseBlocks(
     asRecord(blocks.project),
@@ -34,7 +72,8 @@ export function resolveMemberRunSettings(
     asRecord(blocks.test),
     flags,
   )
-  const comprehensive = resolveComprehensiveConfig(merged['comprehensive'])
+  const rawComprehensive = merged['comprehensive'] ?? options?.fallbackComprehensive
+  const comprehensive = resolveComprehensiveConfig(rawComprehensive)
   const retries = merged['retries']
   const timeoutBlock = asRecord(merged['timeout'])
   const testTimeout = timeoutBlock?.['test']

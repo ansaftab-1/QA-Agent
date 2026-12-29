@@ -21,6 +21,9 @@ import type {
   VerdictPayload,
 } from '@vostride/agent-qa-schema'
 import type { DashboardDatabase } from '../db/database.js'
+import { CentralizedBugManager } from '../bugs/bug-manager.js'
+import { classifyPlainEnglishIssue } from '../reports/plain-english-report.js'
+import { QaReportStore, generateFinalQaReport } from '../reports/qa-report-generator.js'
 import { runRowIdentity, type RunIdentityMember } from './run-row-identity.js'
 
 // Envelopes drive the rows; a projection write that fails never touches the `runs` row's verdict.
@@ -116,6 +119,101 @@ export function createDashboardRunIngest(deps: DashboardRunIngestDeps): Dashboar
   // Each member's current attempt. A stream from before stamps none, so a member's attempt is the
   // one its last retry event started, or 0.
   const memberAttempts = new Map<number, number>()
+  const memberNames = new Map<number, string>()
+  const failedStepTests = new Set<number>()
+  let bugManager: CentralizedBugManager | undefined
+
+  function getBugManager(): CentralizedBugManager | undefined {
+    if (bugManager) return bugManager
+    if (typeof (db as { getSqliteDatabase?: unknown }).getSqliteDatabase !== 'function') {
+      return undefined
+    }
+    try {
+      bugManager = new CentralizedBugManager(db.getSqliteDatabase())
+      return bugManager
+    } catch {
+      return undefined
+    }
+  }
+
+  function extractFirstScreenshotRef(evidence: unknown): string | undefined {
+    if (!isRecord(evidence)) return undefined
+    const subActions = Array.isArray(evidence.subActions) ? evidence.subActions : []
+    for (let i = subActions.length - 1; i >= 0; i -= 1) {
+      const sub = subActions[i]
+      if (!isRecord(sub)) continue
+      const ref = sub.decisionScreenshotRef
+      if (isRecord(ref) && typeof ref.id === 'string' && ref.id.trim()) {
+        return ref.id.trim()
+      }
+      if (typeof ref === 'string' && ref.trim()) {
+        return ref.trim()
+      }
+    }
+    return undefined
+  }
+
+  function isCouldNotCheckError(rawError: string): boolean {
+    return /^(?:could not check|blocked by failed prerequisite)/i.test(rawError.trim())
+  }
+
+  function splitMultiBugErrorLines(rawError: string): Array<{ page?: string; error: string }> {
+    const lines = rawError
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+    const parsed: Array<{ page?: string; error: string }> = []
+    for (const line of lines) {
+      const match = /^Bug \d+\s*\[([^\]]+)\]:\s*(.+)$/i.exec(line)
+      if (match?.[1] && match[2]) {
+        parsed.push({ page: match[1].trim(), error: match[2].trim() })
+      }
+    }
+    return parsed.length > 0 ? parsed : [{ error: rawError.trim() }]
+  }
+
+  function recordIssueSafely(params: {
+    id: string
+    testIndex: number
+    testName: string
+    stepText?: string
+    stepLabel?: string
+    page?: string
+    screenshotRef?: string
+    rawError: string
+    hasInfrastructureError?: boolean
+  }): void {
+    const trimmed = params.rawError.trim()
+    if (!trimmed || isCouldNotCheckError(trimmed)) return
+    const manager = getBugManager()
+    if (!manager) return
+    try {
+      const classified = classifyPlainEnglishIssue({
+        rawError: trimmed,
+        stepText: params.stepText,
+        testName: params.testName,
+        hasInfrastructureError: params.hasInfrastructureError,
+      })
+      const screenLabel = params.page ?? params.stepLabel
+      manager.recordBug({
+        runId: params.id,
+        testCaseId: runMembers[params.testIndex]?.testId ?? `test-${params.testIndex}`,
+        title: classified.summary,
+        description: classified.summary,
+        appName: deps.targetName ?? identity.name,
+        featureName: params.testName,
+        ...(screenLabel ? { screenName: screenLabel } : {}),
+        ...(params.screenshotRef ? { screenshotAfter: params.screenshotRef } : {}),
+        bugCategory: classified.type,
+        issueClassification: classified.isSetupProblem ? 'environment-failure' : 'confirmed-app-bug',
+        actualResult: classified.technicalError,
+        failedAction: params.stepText ?? params.testName,
+        timestamp: now(),
+      })
+    } catch {
+      // Non-darkening: bug persistence must never break run ingestion.
+    }
+  }
   let idlessHookRows = 0
   let startedAtMs = 0
   let finalized = false
@@ -349,6 +447,8 @@ export function createDashboardRunIngest(deps: DashboardRunIngestDeps): Dashboar
     // The member row, keyed by the handle; `testFinished` supplies the outcome half.
     const id = targetForTest(payload)
     if (!id) return
+    const startedName = readString(payload.name)
+    if (startedName) memberNames.set(payload.testIndex, startedName)
     try {
       db.upsertRunMember({
         runId: id,
@@ -419,6 +519,24 @@ export function createDashboardRunIngest(deps: DashboardRunIngestDeps): Dashboar
       memberFailureSummaries.delete(payload.testIndex)
       memberFailureSummaries.set(payload.testIndex, failureSummary)
     }
+    const finishedName = readString(payload.name)
+    if (finishedName) memberNames.set(payload.testIndex, finishedName)
+    if (
+      (payload.outcome === 'failed' || payload.outcome === 'timeout') &&
+      !failedStepTests.has(payload.testIndex)
+    ) {
+      const infraMsg = payload.infrastructure ? readString(payload.infrastructure.message) : undefined
+      const rawError = infraMsg ?? failureSummary
+      if (rawError) {
+        recordIssueSafely({
+          id,
+          testIndex: payload.testIndex,
+          testName: finishedName ?? memberNames.get(payload.testIndex) ?? runMembers[payload.testIndex]?.name ?? identity.name,
+          rawError,
+          hasInfrastructureError: Boolean(infraMsg),
+        })
+      }
+    }
     // No status and no end time; the row reads `running` until the verdict.
     db.updateRun(id, {
       duration: runDuration(),
@@ -472,6 +590,25 @@ export function createDashboardRunIngest(deps: DashboardRunIngestDeps): Dashboar
       })
     } catch {
       // A step row is progress detail; one that will not write must not fail the run row.
+    }
+    const stepError = readString(payload.error)
+    if ((payload.status === 'failed' || stepError) && !(stepError && isCouldNotCheckError(stepError))) {
+      failedStepTests.add(payload.testIndex)
+      const stepLabel = stepText ? `Step ${payload.stepIndex + 1}: ${stepText}` : `Step ${payload.stepIndex + 1}`
+      const screenshotRef = extractFirstScreenshotRef(payload.evidence)
+      const entries = splitMultiBugErrorLines(stepError ?? `Step ${payload.stepIndex + 1} failed`)
+      for (const entry of entries) {
+        recordIssueSafely({
+          id,
+          testIndex: payload.testIndex,
+          testName: memberNames.get(payload.testIndex) ?? runMembers[payload.testIndex]?.name ?? identity.name,
+          ...(stepText === undefined ? {} : { stepText }),
+          stepLabel,
+          ...(entry.page ? { page: entry.page } : {}),
+          ...(screenshotRef ? { screenshotRef } : {}),
+          rawError: entry.error,
+        })
+      }
     }
   }
 
@@ -588,11 +725,56 @@ export function createDashboardRunIngest(deps: DashboardRunIngestDeps): Dashboar
   }
 
   function handleRunFinished(aggregateVerdict: RunStatus): void {
-    // The run-level verdict is authoritative; the primary artifact stays open until `finalize()`.
+    // The run-level verdict is authoritative; enforce failed if any real bug was recorded.
     if (!runId) return
+    let finalVerdict: RunStatus = aggregateVerdict
+    const manager = getBugManager()
+    if (manager && finalVerdict === 'passed') {
+      try {
+        const bugs = manager.listBugs({ runId })
+        if (bugs.some((b) => b.issueClassification !== 'environment-failure' && b.issueClassification !== 'configuration-failure')) {
+          finalVerdict = 'failed'
+        }
+      } catch {
+        // Non-darkening rule
+      }
+    }
     const endedAt = now()
-    db.updateRun(runId, { status: aggregateVerdict, endedAt })
-    stageRuntime(runId, { status: aggregateVerdict, duration: runDuration(), endedAt })
+    db.updateRun(runId, { status: finalVerdict, endedAt })
+    stageRuntime(runId, { status: finalVerdict, duration: runDuration(), endedAt })
+
+    // Persist one final QA report once at the end of the run (never breaking run completion).
+    if (typeof (db as { getSqliteDatabase?: unknown }).getSqliteDatabase === 'function') {
+      try {
+        const sqlite = db.getSqliteDatabase()
+        const bugs = manager ? manager.listBugs({ runId }) : []
+        const memberRows = sqlite
+          .prepare('SELECT test_id, test_index, name, outcome, duration_ms, failure_summary FROM run_members WHERE run_id = ? ORDER BY test_index ASC')
+          .all(runId) as Array<Record<string, unknown>>
+        const testCases = memberRows.map((m) => ({
+          testCaseId: m['test_id'] ? String(m['test_id']) : `test-${Number(m['test_index'] ?? 0)}`,
+          name: m['name'] ? String(m['name']) : `Test ${Number(m['test_index'] ?? 0) + 1}`,
+          status: (m['outcome'] === 'healed' ? 'passed' : (m['outcome'] ? String(m['outcome']) : 'untested')) as import('@vostride/agent-qa-schema').ExecutionLifecycleStatus,
+          durationMs: Number(m['duration_ms'] ?? 0),
+          ...(m['failure_summary'] ? { error: String(m['failure_summary']) } : {}),
+        }))
+        const report = generateFinalQaReport({
+          runId,
+          appName: deps.targetName ?? identity.name,
+          deviceInfo: deps.platform ?? 'web',
+          startedAt: new Date(startedAtMs || Date.now()).toISOString(),
+          endedAt,
+          durationMs: runDuration(),
+          verdict: finalVerdict,
+          completionStatus: finalVerdict === 'cancelled' ? 'manually-stopped' : finalVerdict === 'timeout' ? 'timeout' : 'completed',
+          testCases,
+          bugs,
+        })
+        new QaReportStore(sqlite).save(report)
+      } catch {
+        // Non-darkening rule
+      }
+    }
   }
 
   return {

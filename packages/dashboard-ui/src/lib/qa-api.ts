@@ -268,3 +268,54 @@ export async function resetComprehensiveQaSettings(): Promise<ComprehensiveQaSet
   const data = (await res.json()) as { settings: ComprehensiveQaSettings }
   return data.settings
 }
+
+export type PlainEnglishTestStatus = 'passed' | 'failed' | 'could_not_check' | 'did_not_run'
+
+export type PlainEnglishIssueType =
+  | 'Setup problem'
+  | 'Crash'
+  | 'Button/Toggle'
+  | 'Popup'
+  | 'Dropdown'
+  | 'Display'
+  | 'Slow'
+  | 'Other'
+
+export interface PlainEnglishTestEntry {
+  testIndex: number
+  testId: string | null
+  name: string
+  status: PlainEnglishTestStatus
+  reason?: string | null
+}
+
+export interface PlainEnglishIssue {
+  id: string
+  type: PlainEnglishIssueType
+  isSetupProblem: boolean
+  summary: string
+  technicalError: string
+  testName: string
+  stepLabel: string | null
+  page?: string | null
+  screenshotRef?: string | null
+}
+
+export interface PlainEnglishRunReport {
+  runId: string
+  appName: string
+  platform: string | null
+  status: string
+  startedAt: string | null
+  endedAt: string | null
+  pagesChecked?: string[]
+  tests: PlainEnglishTestEntry[]
+  issues: PlainEnglishIssue[]
+}
+
+export async function fetchPlainEnglishReports(limit = 100): Promise<PlainEnglishRunReport[]> {
+  const res = await fetch(`/api/qa/plain-reports?limit=${encodeURIComponent(String(limit))}`)
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  const data = (await res.json()) as { reports?: PlainEnglishRunReport[] }
+  return data.reports ?? []
+}

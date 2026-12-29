@@ -192,6 +192,7 @@ export type {
   SubActionTrace,
   StepTrace,
   StepPhaseEvent,
+  RecordedStepBug,
   StepResult,
   TestResult,
 } from './result.js'

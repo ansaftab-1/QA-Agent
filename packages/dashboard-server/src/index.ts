@@ -31,6 +31,18 @@ export {
 } from './reports/exporters.js'
 export { handleQaReportRoutes } from './reports/report-routes.js'
 export {
+  buildPlainEnglishRunReport,
+  classifyPlainEnglishIssue,
+  listPlainEnglishRunReports,
+  type ClassifiedPlainEnglishIssue,
+  type ClassifyPlainEnglishIssueInput,
+  type PlainEnglishIssue,
+  type PlainEnglishIssueType,
+  type PlainEnglishRunReport,
+  type PlainEnglishTestEntry,
+  type PlainEnglishTestStatus,
+} from './reports/plain-english-report.js'
+export {
   LiveQaController,
   RECOMMENDED_COMPREHENSIVE_QA_SETTINGS,
   validateComprehensiveQaSettings,

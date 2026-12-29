@@ -20,6 +20,10 @@ import {
   LiveQaController,
   defaultComprehensiveSettingsPath,
 } from './live-qa-controller.js'
+import {
+  buildPlainEnglishRunReport,
+  listPlainEnglishRunReports,
+} from './plain-english-report.js'
 import type { ExecutionLifecycleStatus } from '@vostride/agent-qa-schema'
 
 const controllersByDb = new WeakMap<DashboardDatabase, LiveQaController>()
@@ -294,6 +298,31 @@ export async function handleQaReportRoutes(
     const runId = searchParams.get('runId') ?? undefined
     const reports = reportStore.list(runId)
     sendJson(res, { reports })
+    return true
+  }
+
+  // 6b. GET /api/qa/plain-reports & GET /api/qa/plain-reports/:runId
+  if (req.method === 'GET' && path === '/api/qa/plain-reports') {
+    const limitParam = searchParams.get('limit')
+    const parsedLimit = limitParam ? Number(limitParam) : 50
+    const limit = Number.isFinite(parsedLimit) ? parsedLimit : 50
+    sendJson(res, { reports: listPlainEnglishRunReports(db, limit) })
+    return true
+  }
+
+  const plainReportMatch = /^\/api\/qa\/plain-reports\/([^/]+)$/.exec(path)
+  if (req.method === 'GET' && plainReportMatch) {
+    const runId = decodeURIComponent(plainReportMatch[1] ?? '')
+    if (!isSafeId(runId)) {
+      sendJson(res, { error: 'invalid_run_id' }, 400)
+      return true
+    }
+    const report = buildPlainEnglishRunReport(db, runId)
+    if (!report) {
+      sendJson(res, { error: 'run_not_found' }, 404)
+      return true
+    }
+    sendJson(res, { report })
     return true
   }
 

@@ -506,7 +506,7 @@ async function runMemberAttempt(
           lifecycleStatus: 'blocked',
           blockedBy: failedDeps.map(String),
           duration: 0,
-          error: `Blocked by failed prerequisite step(s): ${failedDeps.join(', ')}`,
+          error: `Could not check: prerequisite step failed (${failedDeps.join(', ')})`,
         }
         recordBeforeStart(stepIndex, rawInstruction, blockedResult)
         recordStepStatus(stepIndex, stepDef, 'blocked')
@@ -687,6 +687,10 @@ async function runMemberAttempt(
       })
       testFailed = inlineHookAbortResult?.status !== 'cancelled'
       clearStepScope()
+      if (config.continueOnFailure && !cancelled && !config.abortSignal.aborted && inlineHookAbortResult?.status !== 'cancelled') {
+        recordStepStatus(stepIndex, stepDef, 'failed')
+        continue
+      }
       break
     }
 
@@ -779,6 +783,10 @@ async function runMemberAttempt(
       })
       testFailed = true
       clearStepScope()
+      if (config.continueOnFailure && !cancelled && !config.abortSignal.aborted) {
+        recordStepStatus(stepIndex, stepDef, 'failed')
+        continue
+      }
       break
     }
 
@@ -834,6 +842,18 @@ async function runMemberAttempt(
       guardBlob: config.guardBlob,
       plannerConfig: config.plannerConfig,
       stepTimeout,
+      pageTimeoutMs: config.continueOnFailure ? 120_000 : undefined,
+      continueOnFailure: config.continueOnFailure,
+      reopenBrowser: config.recoveryHooks?.relaunchApp
+        ? async () => {
+            try {
+              await config.recoveryHooks!.relaunchApp!()
+              return true
+            } catch {
+              return false
+            }
+          }
+        : undefined,
       settlePolicy: DEFAULT_LOOP_SETTLE_POLICY,
       logger: config.logger,
       logCapture: config.logCapture,

@@ -128,6 +128,15 @@ export interface StepPhaseEvent {
   duration?: number
 }
 
+export interface RecordedStepBug {
+  readonly id: string
+  readonly page: string
+  readonly step: string
+  readonly error: string
+  readonly screenshotRef?: string
+  readonly timestamp: string
+}
+
 export interface StepResult {
   id?: string
   name: string
@@ -151,6 +160,8 @@ export interface StepResult {
   originalStepName?: string
   lifecycleStatus?: ExecutionLifecycleStatus
   blockedBy?: readonly string[]
+  recordedBugs?: RecordedStepBug[]
+  pagesVisited?: string[]
 }
 
 export interface TestResult {

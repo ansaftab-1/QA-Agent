@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { Link } from "react-router"
-import { Bug, Check, Copy, ExternalLink, RefreshCw, Search } from "lucide-react"
+import {
+  Bug,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  RefreshCw,
+  Search,
+} from "lucide-react"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
@@ -8,22 +15,34 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { EmptyState } from "@/components/empty-state"
 import { TableSkeleton } from "@/components/page-skeleton"
-import { fetchRunDetail, fetchRuns, type RunRow } from "@/lib/api"
-import { resultMessage } from "@/lib/result-message"
-import { routes } from "@/lib/routes"
+import {
+  fetchPlainEnglishReports,
+  type PlainEnglishIssue,
+  type PlainEnglishIssueType,
+  type PlainEnglishRunReport,
+  type PlainEnglishTestStatus,
+} from "@/lib/qa-api"
 import { QaReportsPanel } from "@/components/qa-reports-panel"
 import { usePageTitle } from "@/hooks/use-page-title"
 
-interface DynamicBugItem {
-  id: string
-  runId: string
-  testName: string
-  stepLabel: string | null
-  bug: string
-  status: string
-  platform: string | null
-  targetName: string | null
-  timestamp: string | null
+type ReportFilter = "all" | "app-issues" | "setup-problem" | "no-issues"
+
+const REPORT_FILTERS: Array<{ value: ReportFilter; label: string }> = [
+  { value: "all", label: "All" },
+  { value: "app-issues", label: "App Issues" },
+  { value: "setup-problem", label: "Setup problem" },
+  { value: "no-issues", label: "No Issues" },
+]
+
+const ISSUE_BADGE_CLASSES: Record<PlainEnglishIssueType, string> = {
+  "Setup problem": "bg-amber-500/15 text-amber-400 border-amber-500/30",
+  Crash: "bg-red-500/15 text-red-400 border-red-500/30",
+  "Button/Toggle": "bg-rose-500/15 text-rose-400 border-rose-500/30",
+  Popup: "bg-purple-500/15 text-purple-400 border-purple-500/30",
+  Dropdown: "bg-blue-500/15 text-blue-400 border-blue-500/30",
+  Display: "bg-cyan-500/15 text-cyan-400 border-cyan-500/30",
+  Slow: "bg-orange-500/15 text-orange-400 border-orange-500/30",
+  Other: "bg-muted text-muted-foreground border-border",
 }
 
 function formatTime(iso: string | null): string {
@@ -33,153 +52,212 @@ function formatTime(iso: string | null): string {
   return d.toLocaleString(undefined, {
     month: "short",
     day: "numeric",
+    year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
   })
 }
 
-function extractBugsFromRun(run: RunRow, detail: Awaited<ReturnType<typeof fetchRunDetail>> | null): DynamicBugItem[] {
-  const timestamp = run.endedAt ?? run.startedAt ?? run.createdAt
-  const items: DynamicBugItem[] = []
+function formatTestStatus(status: PlainEnglishTestStatus): string {
+  if (status === "passed") return "passed"
+  if (status === "failed") return "failed"
+  if (status === "could_not_check") return "could not check"
+  return "did not run"
+}
 
-  if (detail) {
-    const memberByIndex = new Map(detail.members.map((m) => [m.testIndex, m]))
-    const failedSteps = detail.steps.filter((s) => s.status === "failed" || Boolean(s.error))
+function testStatusClass(status: PlainEnglishTestStatus): string {
+  if (status === "passed") return "text-emerald-400"
+  if (status === "failed") return "text-red-400"
+  if (status === "could_not_check") return "text-sky-400"
+  return "text-amber-400"
+}
 
-    for (const step of failedSteps) {
-      const member = memberByIndex.get(step.testIndex)
-      const testName = member?.name?.trim() || run.name
-      const rawError = step.error || member?.failureSummary || run.failureSummary || run.errorLog || ""
-      const bug = resultMessage(rawError)
-      if (!bug) continue
+function allTestsDidNotRun(report: PlainEnglishRunReport): boolean {
+  return report.tests.length > 0 && report.tests.every((t) => t.status === "did_not_run")
+}
 
-      items.push({
-        id: `${run.id}:${step.testIndex}:${step.stepIndex}`,
-        runId: run.id,
-        testName,
-        stepLabel: step.stepText
-          ? `Step ${step.stepIndex + 1}: ${step.stepText}`
-          : `Step ${step.stepIndex + 1}`,
-        bug,
-        status: run.status,
-        platform: run.platform,
-        targetName: run.targetName ?? null,
-        timestamp,
-      })
+function displayRunStatus(report: PlainEnglishRunReport): {
+  label: string
+  className: string
+} {
+  if (allTestsDidNotRun(report)) {
+    return {
+      label: "Did not run",
+      className: "bg-amber-500/15 text-amber-400 border-amber-500/30",
     }
+  }
+  if (report.status === "passed" || report.status === "healed") {
+    return {
+      label: "Passed",
+      className: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+    }
+  }
+  if (report.status === "failed" || report.status === "timeout") {
+    return {
+      label: "Failed",
+      className: "bg-red-500/15 text-red-400 border-red-500/30",
+    }
+  }
+  if (report.status === "cancelled") {
+    return {
+      label: "Cancelled",
+      className: "bg-muted text-muted-foreground border-border",
+    }
+  }
+  return {
+    label: report.status,
+    className: "bg-muted text-muted-foreground border-border",
+  }
+}
 
-    if (items.length === 0) {
-      for (const member of detail.members) {
-        if (member.outcome !== "failed" && member.outcome !== "timeout" && !member.failureSummary) continue
-        const rawError = member.failureSummary || run.failureSummary || run.errorLog || ""
-        const bug = resultMessage(rawError)
-        if (!bug) continue
+function issueBodyText(issue: PlainEnglishIssue): string {
+  const prefix = `${issue.type}:`
+  const trimmed = issue.summary.trim()
+  if (trimmed.toLowerCase().startsWith(prefix.toLowerCase())) {
+    return trimmed.slice(prefix.length).trim()
+  }
+  return trimmed
+}
 
-        items.push({
-          id: `${run.id}:m:${member.testIndex}`,
-          runId: run.id,
-          testName: member.name?.trim() || run.name,
-          stepLabel: null,
-          bug,
-          status: member.outcome ?? run.status,
-          platform: run.platform,
-          targetName: run.targetName ?? null,
-          timestamp,
-        })
-      }
+function formatIssueLine(issue: PlainEnglishIssue): string {
+  return `- ${issue.type}: ${issueBodyText(issue)}`
+}
+
+function formatReportForCopy(report: PlainEnglishRunReport): string {
+  const statusInfo = displayRunStatus(report)
+  const dateLabel = formatTime(report.endedAt ?? report.startedAt)
+  const pages = report.pagesChecked ?? []
+  const lines: string[] = [
+    `${report.appName} — ${dateLabel} — ${statusInfo.label}`,
+    "",
+  ]
+
+  if (pages.length > 0) {
+    lines.push("Pages checked:", ...pages.map((p) => `- ${p}`), "")
+  }
+
+  lines.push(
+    "Tests performed:",
+    ...report.tests.map((test) =>
+      `- ${test.name}: ${formatTestStatus(test.status)}${test.reason ? ` (${test.reason})` : ""}`,
+    ),
+    "",
+    "Issues found:",
+  )
+
+  if (allTestsDidNotRun(report)) {
+    lines.push("- Test did not run")
+    for (const issue of report.issues) {
+      lines.push(formatIssueLine(issue))
+    }
+  } else if (report.issues.length === 0) {
+    lines.push("- No issues found")
+  } else {
+    for (const issue of report.issues) {
+      lines.push(formatIssueLine(issue))
     }
   }
 
-  if (items.length === 0) {
-    const rawError = run.failureSummary || run.errorLog || ""
-    const bug = resultMessage(rawError)
-    if (bug) {
-      items.push({
-        id: run.id,
-        runId: run.id,
-        testName: run.name,
-        stepLabel: null,
-        bug,
-        status: run.status,
-        platform: run.platform,
-        targetName: run.targetName ?? null,
-        timestamp,
-      })
-    }
-  }
-
-  return items
+  return lines.join("\n")
 }
 
 export default function ReportsPage() {
   usePageTitle("Reports")
-  const [bugs, setBugs] = useState<DynamicBugItem[]>([])
+  const [reports, setReports] = useState<PlainEnglishRunReport[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [search, setSearch] = useState("")
   const [platform, setPlatform] = useState<string>("all")
+  const [reportFilter, setReportFilter] = useState<ReportFilter>("all")
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({})
+  const [techOpenIds, setTechOpenIds] = useState<Record<string, boolean>>({})
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [copiedAll, setCopiedAll] = useState(false)
 
-  const loadBugs = useCallback(async () => {
+  const loadReports = useCallback(async () => {
     setIsLoading(true)
     try {
-      const data = await fetchRuns({
-        statuses: ["failed", "timeout"],
-        limit: 100,
-      })
-
-      const details = await Promise.allSettled(
-        data.runs.map((run) => fetchRunDetail(run.id)),
-      )
-
-      const collected: DynamicBugItem[] = []
-      data.runs.forEach((run, index) => {
-        const res = details[index]
-        const detail = res?.status === "fulfilled" ? res.value : null
-        collected.push(...extractBugsFromRun(run, detail))
-      })
-
-      setBugs(collected)
+      const data = await fetchPlainEnglishReports(100)
+      setReports(data)
     } catch {
-      toast.error("Failed to load bug reports")
+      toast.error("Failed to load reports")
     } finally {
       setIsLoading(false)
     }
   }, [])
 
   useEffect(() => {
-    void loadBugs()
-  }, [loadBugs])
+    void loadReports()
+  }, [loadReports])
 
   const platforms = useMemo(() => {
     const set = new Set<string>()
-    for (const item of bugs) {
-      if (item.platform) set.add(item.platform.toLowerCase())
+    for (const r of reports) {
+      if (r.platform) set.add(r.platform.toLowerCase())
     }
     return Array.from(set).sort()
-  }, [bugs])
+  }, [reports])
+
+  const filterCounts = useMemo(() => {
+    const counts: Record<ReportFilter, number> = {
+      all: reports.length,
+      "app-issues": 0,
+      "setup-problem": 0,
+      "no-issues": 0,
+    }
+    for (const r of reports) {
+      const hasAppIssue = r.issues.some((i) => !i.isSetupProblem)
+      const hasSetupIssue = r.issues.some((i) => i.isSetupProblem)
+      if (hasAppIssue) counts["app-issues"] += 1
+      if (hasSetupIssue) counts["setup-problem"] += 1
+      if (!allTestsDidNotRun(r) && r.issues.length === 0) counts["no-issues"] += 1
+    }
+    return counts
+  }, [reports])
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return bugs.filter((item) => {
-      if (platform !== "all" && (item.platform ?? "").toLowerCase() !== platform) {
+    return reports.filter((r) => {
+      if (reportFilter === "app-issues" && !r.issues.some((i) => !i.isSetupProblem)) {
+        return false
+      }
+      if (reportFilter === "setup-problem" && !r.issues.some((i) => i.isSetupProblem)) {
+        return false
+      }
+      if (reportFilter === "no-issues" && (allTestsDidNotRun(r) || r.issues.length > 0)) {
+        return false
+      }
+      if (platform !== "all" && (r.platform ?? "").toLowerCase() !== platform) {
         return false
       }
       if (!q) return true
       return (
-        item.testName.toLowerCase().includes(q) ||
-        item.bug.toLowerCase().includes(q) ||
-        (item.stepLabel ?? "").toLowerCase().includes(q) ||
-        (item.targetName ?? "").toLowerCase().includes(q)
+        r.appName.toLowerCase().includes(q) ||
+        r.status.toLowerCase().includes(q) ||
+        (r.platform ?? "").toLowerCase().includes(q) ||
+        r.tests.some((t) => t.name.toLowerCase().includes(q)) ||
+        r.issues.some(
+          (i) =>
+            i.summary.toLowerCase().includes(q) ||
+            i.type.toLowerCase().includes(q),
+        )
       )
     })
-  }, [bugs, search, platform])
+  }, [reports, search, platform, reportFilter])
 
-  const copyBug = async (id: string, text: string) => {
+  const toggleExpanded = (runId: string) => {
+    setExpandedIds((prev) => ({ ...prev, [runId]: !prev[runId] }))
+  }
+
+  const toggleTechDetails = (runId: string) => {
+    setTechOpenIds((prev) => ({ ...prev, [runId]: !prev[runId] }))
+  }
+
+  const copySingleReport = async (report: PlainEnglishRunReport) => {
     try {
-      await navigator.clipboard.writeText(text)
-      setCopiedId(id)
-      setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1500)
+      await navigator.clipboard.writeText(formatReportForCopy(report))
+      setCopiedId(report.runId)
+      toast.success("Copied report")
+      setTimeout(() => setCopiedId((prev) => (prev === report.runId ? null : prev)), 1500)
     } catch {
       toast.error("Could not copy to clipboard")
     }
@@ -187,15 +265,13 @@ export default function ReportsPage() {
 
   const copyAllBugs = async () => {
     if (filtered.length === 0) return
-    const text = filtered
-      .map((item, idx) =>
-        `${idx + 1}. [${item.testName}${item.stepLabel ? ` — ${item.stepLabel}` : ""}] ${item.bug}`,
-      )
-      .join("\n")
+    const withIssues = filtered.filter((r) => r.issues.length > 0 || allTestsDidNotRun(r))
+    const targets = withIssues.length > 0 ? withIssues : filtered
+    const text = targets.map((r) => formatReportForCopy(r)).join("\n\n---\n\n")
     try {
       await navigator.clipboard.writeText(text)
       setCopiedAll(true)
-      toast.success(`Copied ${filtered.length} bug${filtered.length === 1 ? "" : "s"}`)
+      toast.success(`Copied ${targets.length} report${targets.length === 1 ? "" : "s"}`)
       setTimeout(() => setCopiedAll(false), 1500)
     } catch {
       toast.error("Could not copy to clipboard")
@@ -205,6 +281,7 @@ export default function ReportsPage() {
   return (
     <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
       <QaReportsPanel />
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <Bug className="size-5 text-red-400" />
@@ -223,7 +300,7 @@ export default function ReportsPage() {
             {copiedAll ? <Check className="mr-1.5 size-3.5 text-emerald-500" /> : <Copy className="mr-1.5 size-3.5" />}
             Copy All Bugs
           </Button>
-          <Button variant="outline" size="sm" onClick={() => void loadBugs()} disabled={isLoading}>
+          <Button variant="outline" size="sm" onClick={() => void loadReports()} disabled={isLoading}>
             <RefreshCw className={`mr-1.5 size-3.5 ${isLoading ? "animate-spin" : ""}`} />
             Refresh
           </Button>
@@ -236,10 +313,26 @@ export default function ReportsPage() {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filter by test name, step, bug, or target..."
+            placeholder="Search by app, test name, or issue..."
             className="h-8 pl-8 text-sm"
           />
         </div>
+
+        <div className="flex flex-wrap items-center gap-1">
+          {REPORT_FILTERS.map((filter) => (
+            <Button
+              key={filter.value}
+              variant={reportFilter === filter.value ? "secondary" : "ghost"}
+              size="sm"
+              className="h-8 px-2.5 text-xs gap-1.5"
+              onClick={() => setReportFilter(filter.value)}
+            >
+              <span>{filter.label}</span>
+              <span className="font-mono text-[10px] opacity-70">{filterCounts[filter.value]}</span>
+            </Button>
+          ))}
+        </div>
+
         {platforms.length > 0 && (
           <div className="flex items-center gap-1">
             <Button
@@ -248,7 +341,7 @@ export default function ReportsPage() {
               className="h-8 px-2.5 text-xs"
               onClick={() => setPlatform("all")}
             >
-              All
+              All Platforms
             </Button>
             {platforms.map((p) => (
               <Button
@@ -270,60 +363,57 @@ export default function ReportsPage() {
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={Bug}
-          title={bugs.length === 0 ? "No bugs reported yet" : "No matching bugs"}
+          title={reports.length === 0 ? "No reports yet" : "No matching reports"}
           description={
-            bugs.length === 0
-              ? "Real bugs discovered during failed test runs will appear here automatically."
-              : "Try clearing the search or platform filter."
+            reports.length === 0
+              ? "Plain-English reports from test runs will appear here automatically."
+              : "Try clearing the search, type, or platform filter."
           }
         />
       ) : (
-        <div className="rounded-md border border-border/60 overflow-hidden">
-          <div className="divide-y divide-border/60">
-            {filtered.map((item) => {
-              const isCopied = copiedId === item.id
-              return (
+        <div className="space-y-2.5">
+          {filtered.map((report) => {
+            const isExpanded = !!expandedIds[report.runId]
+            const isTechOpen = !!techOpenIds[report.runId]
+            const isCopied = copiedId === report.runId
+            const statusInfo = displayRunStatus(report)
+            const didNotRun = allTestsDidNotRun(report)
+            const techIssues = report.issues.filter((i) => i.technicalError.trim().length > 0)
+
+            return (
+              <article
+                key={report.runId}
+                data-bug-report-row
+                className="rounded-md border border-border/60 bg-card/40 overflow-hidden"
+              >
                 <div
-                  key={item.id}
-                  data-bug-report-row
-                  className="flex items-start justify-between gap-4 px-4 py-3 hover:bg-muted/20 transition-colors"
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={isExpanded}
+                  onClick={() => toggleExpanded(report.runId)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault()
+                      toggleExpanded(report.runId)
+                    }
+                  }}
+                  className="flex w-full cursor-pointer items-center justify-between gap-4 px-4 py-3 text-left hover:bg-muted/20 transition-colors"
                 >
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Link
-                        to={routes.runDetail(item.runId)}
-                        className="font-medium text-sm hover:underline truncate"
-                      >
-                        {item.testName}
-                      </Link>
-                      <Badge variant="destructive" className="text-[10px] px-1.5 py-0 uppercase">
-                        {item.status}
+                  <div className="min-w-0 flex-1 flex flex-wrap items-center gap-2">
+                    <h2 className="m-0 text-sm font-semibold tracking-tight truncate">
+                      {report.appName}
+                    </h2>
+                    <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${statusInfo.className}`}>
+                      {statusInfo.label}
+                    </Badge>
+                    {report.platform && (
+                      <Badge variant="outline" className="text-[10px] px-1.5 py-0 capitalize">
+                        {report.platform}
                       </Badge>
-                      {item.platform && (
-                        <Badge variant="outline" className="text-[10px] px-1.5 py-0 capitalize">
-                          {item.platform}
-                        </Badge>
-                      )}
-                      {item.targetName && (
-                        <span className="text-xs text-muted-foreground font-mono">
-                          {item.targetName}
-                        </span>
-                      )}
-                      <span className="text-xs text-muted-foreground">
-                        {formatTime(item.timestamp)}
-                      </span>
-                    </div>
-                    {item.stepLabel && (
-                      <p className="m-0 text-xs text-muted-foreground truncate">
-                        {item.stepLabel}
-                      </p>
                     )}
-                    <p
-                      data-bug-report-message
-                      className="m-0 text-sm text-red-400 whitespace-pre-line break-words"
-                    >
-                      {item.bug}
-                    </p>
+                    <span className="text-xs text-muted-foreground">
+                      {formatTime(report.endedAt ?? report.startedAt)}
+                    </span>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1">
@@ -331,8 +421,11 @@ export default function ReportsPage() {
                       variant="ghost"
                       size="icon"
                       className="size-7"
-                      title="Copy bug"
-                      onClick={() => void copyBug(item.id, `[${item.testName}] ${item.bug}`)}
+                      title="Copy report"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        void copySingleReport(report)
+                      }}
                     >
                       {isCopied ? (
                         <Check className="size-3.5 text-emerald-500" />
@@ -340,16 +433,155 @@ export default function ReportsPage() {
                         <Copy className="size-3.5 text-muted-foreground" />
                       )}
                     </Button>
-                    <Button variant="ghost" size="icon" className="size-7" asChild title="Open run">
-                      <Link to={routes.runDetail(item.runId)}>
-                        <ExternalLink className="size-3.5 text-muted-foreground" />
-                      </Link>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-7"
+                      aria-label={isExpanded ? "Collapse report" : "Expand report"}
+                      aria-expanded={isExpanded}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        toggleExpanded(report.runId)
+                      }}
+                    >
+                      {isExpanded ? (
+                        <ChevronDown className="size-4 text-muted-foreground" />
+                      ) : (
+                        <ChevronRight className="size-4 text-muted-foreground" />
+                      )}
                     </Button>
                   </div>
                 </div>
-              )
-            })}
-          </div>
+
+                {isExpanded && (
+                  <div className="border-t border-border/60 bg-muted/10 px-4 py-3.5 space-y-4">
+                    {(report.pagesChecked ?? []).length > 0 && (
+                      <section>
+                        <h3 className="m-0 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          Pages checked
+                        </h3>
+                        <ul className="mt-1.5 mb-0 flex flex-wrap gap-1.5 list-none p-0">
+                          {(report.pagesChecked ?? []).map((page) => (
+                            <li
+                              key={`${report.runId}:p:${page}`}
+                              className="rounded border border-border/60 bg-background/60 px-2 py-0.5 font-mono text-[11px] text-muted-foreground"
+                            >
+                              {page}
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    )}
+
+                    <section>
+                      <h3 className="m-0 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Tests performed
+                      </h3>
+                      <ul className="mt-1.5 mb-0 list-disc pl-5 space-y-1 text-sm">
+                        {report.tests.map((test) => (
+                          <li key={`${report.runId}:t:${test.testIndex}`}>
+                            <span>{test.name}</span>{" "}
+                            <span className={`font-medium ${testStatusClass(test.status)}`}>
+                              — {formatTestStatus(test.status)}
+                            </span>
+                            {test.reason && (
+                              <span className="text-xs text-muted-foreground"> ({test.reason})</span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+
+                    <section>
+                      <h3 className="m-0 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Issues found
+                      </h3>
+                      {didNotRun ? (
+                        <div className="mt-1.5 space-y-1.5">
+                          <p className="m-0 text-sm font-medium text-amber-400">
+                            Test did not run
+                          </p>
+                          {report.issues.length > 0 && (
+                            <ul className="m-0 list-disc pl-5 space-y-1.5 text-sm">
+                              {report.issues.map((issue) => (
+                                <li key={issue.id} data-bug-report-message>
+                                  <Badge
+                                    variant="outline"
+                                    className={`mr-2 text-[10px] px-1.5 py-0 align-middle ${ISSUE_BADGE_CLASSES[issue.type]}`}
+                                  >
+                                    {issue.type}
+                                  </Badge>
+                                  <span>{issueBodyText(issue)}</span>
+                              {issue.page && (
+                                <span className="ml-1.5 text-xs text-muted-foreground font-mono">
+                                  ({issue.page})
+                                </span>
+                              )}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      ) : report.issues.length === 0 ? (
+                        <p className="m-0 mt-1.5 text-sm text-emerald-400">
+                          No issues found
+                        </p>
+                      ) : (
+                        <ul className="mt-1.5 mb-0 list-disc pl-5 space-y-1.5 text-sm">
+                          {report.issues.map((issue) => (
+                            <li key={issue.id} data-bug-report-message>
+                              <Badge
+                                variant="outline"
+                                className={`mr-2 text-[10px] px-1.5 py-0 align-middle ${ISSUE_BADGE_CLASSES[issue.type]}`}
+                              >
+                                {issue.type}
+                              </Badge>
+                              <span>{issueBodyText(issue)}</span>
+                              {issue.page && (
+                                <span className="ml-1.5 text-xs text-muted-foreground font-mono">
+                                  ({issue.page})
+                                </span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </section>
+
+                    {techIssues.length > 0 && (
+                      <section className="pt-1">
+                        <button
+                          type="button"
+                          onClick={() => toggleTechDetails(report.runId)}
+                          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                        >
+                          {isTechOpen ? (
+                            <ChevronDown className="size-3.5" />
+                          ) : (
+                            <ChevronRight className="size-3.5" />
+                          )}
+                          Technical details
+                        </button>
+                        {isTechOpen && (
+                          <div className="mt-2 space-y-2">
+                            {techIssues.map((issue) => (
+                              <pre
+                                key={`${issue.id}:tech`}
+                                data-technical-error
+                                className="m-0 max-h-40 overflow-auto rounded border border-border/40 bg-background/80 p-2 font-mono text-[11px] text-muted-foreground whitespace-pre-wrap break-words"
+                              >
+                                {issue.technicalError}
+                              </pre>
+                            ))}
+                          </div>
+                        )}
+                      </section>
+                    )}
+                  </div>
+                )}
+              </article>
+            )
+          })}
         </div>
       )}
     </div>
